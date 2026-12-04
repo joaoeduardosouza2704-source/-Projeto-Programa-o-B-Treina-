@@ -65,4 +65,6 @@ model Usuario {
   AvaliacaoFisica AvaliacaoFisica[]
   Suplemento      Suplemento[]
   Treino          Treino[]
+  avatar Bytes?
+  avatarMimeType String?
 }

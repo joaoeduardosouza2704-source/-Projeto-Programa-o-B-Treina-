@@ -1,113 +1,153 @@
+import type { Treino } from "@prisma/client";
 import { prisma } from "../db";
-import {User} from "./users.entity";
+import { User, type UsersProps } from "./users.entity";
 
-export async function findAll(){
+export async function findAll() {
     const usuariosPrisma = await prisma.usuario.findMany({
-        include:{
-            Treino:true,
-        }
+        include: {
+            Treino: true,
+        },
     });
 
     const usuarios = usuariosPrisma.map((dadosprisma) => {
-        const usuario = new User({
-            nome: dadosprisma.nome,
-            username:dadosprisma.username,
-            email:dadosprisma.email,
-        },
-        dadosprisma.id,
-        dadosprisma.criadoEm
+        const usuario = new User(
+            {
+                nome: dadosprisma.nome,
+                username: dadosprisma.username,
+                email: dadosprisma.email,
+            },
+            dadosprisma.id,
+            dadosprisma.criadoEm
         );
-        if(dadosprisma.treinos){
-            usuario.treinos = dadosprisma.treinos;
+        const treinos =
+            (dadosprisma as { Treino?: Treino[]; treinos?: Treino[] }).Treino ??
+            (dadosprisma as { treinos?: Treino[] }).treinos;
+        if (treinos) {
+            usuario.treinos = treinos;
         }
         return usuario;
     });
     return usuarios;
 }
-export async function getbyID(usuarioID: string){
+
+export async function getbyID(usuarioID: string) {
     const usuarioPrisma = await prisma.usuario.findUnique({
-        where:{
-           id:usuarioID,
-        }
+        where: {
+            id: usuarioID,
+        },
     });
-    const usuario = new User({
-        nome: usuarioPrisma.nome,
-        username: usuarioPrisma.username,
-        email: usuarioPrisma.email,
-        usuarioID:usuarioPrisma.id,
-        criadoEm:usuarioPrisma.criadoEm
-    }
+
+    if (!usuarioPrisma) return null;
+
+    return new User(
+        {
+            nome: usuarioPrisma.nome,
+            username: usuarioPrisma.username,
+            email: usuarioPrisma.email,
+        },
+        usuarioPrisma.id,
+        usuarioPrisma.criadoEm
     );
-    return usuario;
 }
 
-
-
-export async function createUser(novoUsuario:User){
+export async function createUser(novoUsuario: User) {
+    if (!novoUsuario.password) {
+        throw new Error("Senha obrigatória para criar usuário.");
+    }
     const newUser = await prisma.usuario.create({
-        data:{
+        data: {
             nome: novoUsuario.nome,
             username: novoUsuario.username,
-            email:novoUsuario.email,
-            password: novoUsuario.password
-        }
-    });
-    return new User({
-        username: newUser.username,
-        nome: newUser.nome,
-        email: newUser.email,
-        password: newUser.password
-    }, newUser.id , newUser.criadoEm);
-}
-export async function findbyEmail(user_email:string){
-    const usuarioPrisma = await prisma.usuario.findUnique({
-        where:{
-            email:user_email,
-        }
-    });
-    const usuario = new User({
-        nome: usuarioPrisma.nome,
-        username: usuarioPrisma.username,
-        email: usuarioPrisma.email,
-        usuarioID:usuarioPrisma.id,
-        criadoEm:usuarioPrisma.criadoEm,
-        password:usuarioPrisma.password
-        
-    }
-    );
-    return usuario;
-}
-export async function updateUsername(username_novo:string, username:string){
-    const usuarioPrisma = await prisma.usuario.update({
-        where:{
-            username:username
+            email: novoUsuario.email,
+            password: novoUsuario.password,
+            avatar: novoUsuario.avatar ?? null,
+            avatarMimeType: novoUsuario.avatarMimeType ?? null,
         },
-        data:{
-            username:username_novo
-        }
-
     });
-    const usuario = new User({
-        nome: usuarioPrisma.nome,
-        username: usuarioPrisma.username,
-        email: usuarioPrisma.email,
-        usuarioID:usuarioPrisma.id,
-        criadoEm:usuarioPrisma.criadoEm
-    }
+    return new User(
+        {
+            username: newUser.username,
+            nome: newUser.nome,
+            email: newUser.email,
+            password: newUser.password,
+            avatar: newUser.avatar,
+            avatarMimeType: newUser.avatarMimeType,
+        },
+        newUser.id,
+        newUser.criadoEm
     );
-    return usuario;
 }
-export async function deleteUsername(username:string){
-    const usuarioDeletado = await prisma.usuario.delete({
-        where:{
-            username:username
-        }
+
+export async function findbyEmail(user_email: string) {
+    const usuarioPrisma = await prisma.usuario.findUnique({
+        where: {
+            email: user_email,
+        },
     });
-    
-    
-    }
 
-    
-    
+    if (!usuarioPrisma) return null;
 
+    return new User(
+        {
+            nome: usuarioPrisma.nome,
+            username: usuarioPrisma.username,
+            email: usuarioPrisma.email,
+            password: usuarioPrisma.password,
+        },
+        usuarioPrisma.id,
+        usuarioPrisma.criadoEm
+    );
+}
 
+export async function deleteById(id: string) {
+    await prisma.usuario.delete({
+        where: { id },
+    });
+}
+
+export async function updateUser(id: string, Usuario: Partial<UsersProps>) {
+    const atualizado = await prisma.usuario.update({
+        where: { id },
+        data: {
+            ...(Usuario.nome !== undefined && { nome: Usuario.nome }),
+            ...(Usuario.username !== undefined && { username: Usuario.username }),
+            ...(Usuario.email !== undefined && { email: Usuario.email }),
+            ...(Usuario.password !== undefined && { password: Usuario.password }),
+            ...(Usuario.avatar !== undefined && { avatar: Usuario.avatar }),
+            ...(Usuario.avatarMimeType !== undefined && { avatarMimeType: Usuario.avatarMimeType }),
+        },
+    });
+    return new User(
+        {
+            nome: atualizado.nome,
+            username: atualizado.username,
+            email: atualizado.email,
+            password: atualizado.password,
+            avatar: atualizado.avatar,
+            avatarMimeType: atualizado.avatarMimeType,
+        },
+        atualizado.id,
+        atualizado.criadoEm
+    );
+}
+
+export async function findUsername(username: string) {
+    const usuarioPrisma = await prisma.usuario.findUnique({
+        where: {
+            username: username,
+        },
+    });
+
+    if (!usuarioPrisma) return null;
+
+    return new User(
+        {
+            nome: usuarioPrisma.nome,
+            username: usuarioPrisma.username,
+            email: usuarioPrisma.email,
+            password: usuarioPrisma.password,
+        },
+        usuarioPrisma.id,
+        usuarioPrisma.criadoEm
+    );
+}

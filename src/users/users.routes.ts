@@ -1,5 +1,13 @@
 import { Router } from "express";
 import * as usersController from "./users.controller";
+import { middlewareAutorizarJwT } from "../auth/auth.middleware";
+import multer from "multer";
+const storage = multer.memoryStorage()
+export const upload = multer({
+    storage, limits:{
+        fileSize: 2 * 1024 * 1024,
+    },
+});
 
 const router = Router();
 
@@ -9,6 +17,8 @@ const router = Router();
  *   get:
  *     summary: Retorna a lista de todos os usuários
  *     tags: [Users]
+ *     security:
+ *       - bearerAuth: []
  *     responses:
  *       200:
  *         description: Lista de usuários retornada com sucesso
@@ -18,8 +28,10 @@ const router = Router();
  *               type: array
  *               items:
  *                 $ref: '#/components/schemas/User'
+ *       401:
+ *         description: Não autorizado (token ausente ou inválido)
  */
-router.get("/api/users", usersController.getAll);
+router.get("/api/users", middlewareAutorizarJwT, usersController.getAll);
 
 /**
  * @swagger
@@ -27,13 +39,15 @@ router.get("/api/users", usersController.getAll);
  *   get:
  *     summary: Retorna um usuário pelo ID
  *     tags: [Users]
+ *     security:
+ *       - bearerAuth: []
  *     parameters:
  *       - in: path
  *         name: id
  *         schema:
- *           type: integer
+ *           type: string
  *         required: true
- *         description: ID numérico do usuário
+ *         description: ID do usuário
  *     responses:
  *       200:
  *         description: Usuário encontrado com sucesso
@@ -41,12 +55,12 @@ router.get("/api/users", usersController.getAll);
  *           application/json:
  *             schema:
  *               $ref: '#/components/schemas/User'
- *       400:
- *         description: ID inválido
+ *       401:
+ *         description: Não autorizado (token ausente ou inválido)
  *       404:
  *         description: Usuário não encontrado
  */
-router.get("/api/users/:id", usersController.findByID);
+router.get("/api/users/:id", middlewareAutorizarJwT, usersController.findByID);
 
 /**
  * @swagger
@@ -59,36 +73,61 @@ router.get("/api/users/:id", usersController.findByID);
  *       content:
  *         application/json:
  *           schema:
- *             $ref: '#/components/schemas/User'
+ *             $ref: '#/components/schemas/CreateUserInput'
  *     responses:
  *       201:
  *         description: Usuário criado com sucesso
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/User'
  *       400:
- *         description: Erro de validação nos dados enviados ou e-mail já cadastrado
+ *         description: Erro de validação nos dados enviados
+ *       409:
+ *         description: E-mail ou username já cadastrado
  */
 router.post("/api/users", usersController.create);
 
 /**
  * @swagger
- * /api/users/{username}:
+ * /api/users/{id}:
  *   patch:
- *     summary: Atualiza parcialmente um usuário pelo nome de usuário
+ *     summary: Atualiza parcialmente um usuário pelo ID
  *     tags: [Users]
+ *     security:
+ *       - bearerAuth: []
  *     parameters:
  *       - in: path
- *         name: username
+ *         name: id
  *         schema:
  *           type: string
  *         required: true
- *         description: Nome de usuário (username)
+ *         description: ID do usuário
  *     requestBody:
  *       required: true
  *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               nome:
+ *                 type: string
+ *               username:
+ *                 type: string
+ *               email:
+ *                 type: string
+ *               password:
+ *                 type: string
+ *               avatar:
+ *                 type: string
+ *                 format: binary
  *         application/json:
  *           schema:
  *             type: object
  *             properties:
- *               name:
+ *               nome:
+ *                 type: string
+ *               username:
  *                 type: string
  *               email:
  *                 type: string
@@ -99,30 +138,38 @@ router.post("/api/users", usersController.create);
  *         description: Usuário atualizado com sucesso
  *       400:
  *         description: Erro nos dados fornecidos
+ *       401:
+ *         description: Não autorizado (token ausente ou inválido)
  *       404:
  *         description: Usuário não encontrado
+ *       409:
+ *         description: E-mail ou username já em uso
  */
-router.patch("/api/users/:username", usersController.updateUser);
+router.patch("/api/users/:id", middlewareAutorizarJwT, upload.single("avatar"), usersController.AtualizarUser);
 
 /**
  * @swagger
- * /api/users/{username}:
+ * /api/users/{id}:
  *   delete:
- *     summary: Remove um usuário pelo nome de usuário
+ *     summary: Remove um usuário pelo ID
  *     tags: [Users]
+ *     security:
+ *       - bearerAuth: []
  *     parameters:
  *       - in: path
- *         name: username
+ *         name: id
  *         schema:
  *           type: string
  *         required: true
- *         description: Nome de usuário (username)
+ *         description: ID do usuário
  *     responses:
  *       200:
  *         description: Usuário removido com sucesso
+ *       401:
+ *         description: Não autorizado (token ausente ou inválido)
  *       404:
  *         description: Usuário não encontrado
  */
-router.delete("/api/users/:username", usersController.Delete);
+router.delete("/api/users/:id", middlewareAutorizarJwT, usersController.Delete);
 
 export default router;

@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import * as usersServices from "./users.services";
-import { User } from "./users.entity";
+import { AppError } from "../errors/AppError";
 
 /**
  * @swagger
@@ -8,16 +8,11 @@ import { User } from "./users.entity";
  *   schemas:
  *     User:
  *       type: object
- *       required:
- *         - name
- *         - username
- *         - email
- *         - password
  *       properties:
  *         id:
- *           type: integer
- *           description: ID gerado automaticamente
- *         name:
+ *           type: string
+ *           description: ID gerado automaticamente (UUID/CUID)
+ *         nome:
  *           type: string
  *           description: Nome completo do usuário
  *         username:
@@ -26,68 +21,102 @@ import { User } from "./users.entity";
  *         email:
  *           type: string
  *           description: E-mail do usuário
- *         password:
- *           type: string
- *           description: Senha do usuário
  *         criadoEm:
  *           type: string
  *           format: date-time
  *           description: Data de criação do usuário
+ *         avatarMimeType:
+ *           type: string
+ *           nullable: true
+ *           description: Tipo MIME da foto de perfil
  *       example:
- *         id: 1
- *         name: "João Silva"
+ *         id: "clx123abc456"
+ *         nome: "João Silva"
+ *         username: "joaosilva"
+ *         email: "joao@email.com"
+ *         criadoEm: "2026-10-23T12:00:00.000Z"
+ *         avatarMimeType: null
+ *     CreateUserInput:
+ *       type: object
+ *       required:
+ *         - nome
+ *         - username
+ *         - email
+ *         - password
+ *       properties:
+ *         nome:
+ *           type: string
+ *         username:
+ *           type: string
+ *         email:
+ *           type: string
+ *         password:
+ *           type: string
+ *       example:
+ *         nome: "João Silva"
  *         username: "joaosilva"
  *         email: "joao@email.com"
  *         password: "senha123_segura"
- *         criadoEm: "2026-11-04T12:00:00.000Z"
  */
 
-export async function getAll(req: Request, res: Response, next: NextFunction) {
+export async function getAll(_req: Request, res: Response, next: NextFunction) {
   try {
     const users = await usersServices.ListallUsers();
-    res.json(users);
+    return res.status(200).json(users);
   } catch (err) {
-    next(err);
+    return next(err);
   }
 }
 
 export async function create(req: Request, res: Response, next: NextFunction) {
   try {
-    const dadosBody = req.body;
+    const dadosBody = req.body ?? {};
     const usuarioCriado = await usersServices.New_User(dadosBody);
-    res.json(usuarioCriado);
+    return res.status(201).json(usuarioCriado);
   } catch (err) {
-    next(err);
+    return next(err);
   }
 }
 
 export async function findByID(req: Request, res: Response, next: NextFunction) {
   try {
-    const id = req.params.id;
+    const { id } = req.params;
+    if (!id) {
+      throw new AppError("ID do usuário é obrigatório.", 400, "BAD_REQUEST");
+    }
     const user = await usersServices.ListaUser(id);
-    res.json(user);
+    return res.status(200).json(user);
   } catch (err) {
-    next(err);
-  }
-}
-
-export async function updateUser(req: Request, res: Response, next: NextFunction) {
-  try {
-    const username = req.params.username;
-    const novo_username = req.body.novo_username;
-    const usuarioAtualizado = await usersServices.atualizaUsername(novo_username, username);
-    res.json(usuarioAtualizado);
-  } catch (err) {
-    next(err);
+    return next(err);
   }
 }
 
 export async function Delete(req: Request, res: Response, next: NextFunction) {
   try {
-    const username = req.params.username;
-    await usersServices.deleteUsername(username);
-    res.sendStatus(200);
+    const { id } = req.params;
+    if (!id) {
+      throw new AppError("ID do usuário é obrigatório.", 400, "BAD_REQUEST");
+    }
+    await usersServices.deleteUser(id);
+    return res.status(200).json({ message: "Usuário removido com sucesso." });
   } catch (err) {
-    next(err);
+    return next(err);
+  }
+}
+
+export async function AtualizarUser(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { id } = req.params;
+    if (!id) {
+      throw new AppError("ID do usuário é obrigatório.", 400, "BAD_REQUEST");
+    }
+    const { nome, username, email, password } = req.body ?? {};
+    const usuarioAtualizado = await usersServices.atualizaUser(
+      { id, nome, username, email, password },
+      req.file
+    );
+    return res.status(200).json(usuarioAtualizado);
+  } catch (error) {
+    return next(error);
   }
 }

@@ -1,7 +1,7 @@
 import "dotenv/config";
 import { loadConfig } from "./config";
 import {AppError} from "./errors/AppError";
-import express from "express";
+import express, { type Request, type Response, type NextFunction } from "express";
 import swaggerUi from "swagger-ui-express";
 import { swaggerSpec } from "./docs/swagger";
 
