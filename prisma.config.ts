@@ -9,4 +9,7 @@ export default defineConfig({
   migrations: {
     seed: 'npx tsx prisma/seed.ts',
   },
+  JWT_SECRET:{
+    JWT_SECRET:process.env.JWT_SECRET
+  }
 })

@@ -41,6 +41,7 @@ public set nome(value:string) {
 public set descanso(value:number){
     if(value < 0){
         throw new Error("O tempo de descanso não pode ser negativo");
-}
+    }
+    this._descanso = value;
 }
 }

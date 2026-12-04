@@ -4,11 +4,11 @@ export interface SerieProps {
     numero_serie: number;
     repeticoes:number;
     carga:number;
-    exercicioID:string;
+    exercicioID?: string | undefined;
 }
 export class Serie {
     private _id: string;
-    private _numero_serie:string;
+    private _numero_serie: number;
     private _repeticoes:number;
     private _carga: number; 
     private _exercicioID:string;
@@ -23,14 +23,14 @@ constructor(props:SerieProps, id?:string){
         throw new Error("Insira uma carga válida");
 
     }
-    if (props.exercicioId !== undefined && props.exercicioId.trim().length === 0) {
+    if (props.exercicioID !== undefined && props.exercicioID.trim().length === 0) {
             throw new Error("Se o ID do exercício for passado, não pode ser vazio.");
         }
     this._id = id ?? "";
     this._numero_serie = props.numero_serie;
     this._repeticoes = props.repeticoes;
     this._carga = props.carga;
-    this._exercicioID = props.exercicioID;
+    this._exercicioID = props.exercicioID ?? "";
 }
 public get id(): string { return this._id; }
 public get numero_serie(): number { return this._numero_serie; }
