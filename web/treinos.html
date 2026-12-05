@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Treinos</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="nav" id="nav"></header>
+  <main>
+    <h1>Treinos</h1>
+    <p class="sub">Seus treinos e um formulário para criar novos</p>
+
+    <section class="card">
+      <h3 style="margin-bottom:14px">Novo treino</h3>
+      <div class="erro" id="erro"></div><div class="ok" id="ok"></div>
+      <div class="row">
+        <div><label>Título</label><input id="titulo" placeholder="Ex.: Treino A - Peito"></div>
+        <div><label>Duração (min)</label><input id="duracao" type="number" min="1"></div>
+      </div>
+      <div id="exercicios"></div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn sec" onclick="addExercicio()">+ Exercício</button>
+        <button class="btn" id="salvar" onclick="salvar()">Salvar treino</button>
+      </div>
+    </section>
+
+    <h3 style="margin:24px 0 12px">Meus treinos</h3>
+    <div id="lista"><p class="muted">Carregando...</p></div>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    exigirLogin(); montarNav('treinos.html');
+    const $ = (id) => document.getElementById(id);
+
+    function addExercicio() {
+      const div = document.createElement('div');
+      div.className = 'exercicio';
+      div.innerHTML = `
+        <div class="row">
+          <div><label>Exercício</label><input class="ex-nome" placeholder="Ex.: Supino reto"></div>
+          <div><label>Descanso (s)</label><input class="ex-descanso" type="number" min="0"></div>
+        </div>
+        <div class="series"></div>
+        <button class="btn sec" type="button" onclick="addSerie(this.previousElementSibling)">+ Série</button>`;
+      $('exercicios').appendChild(div);
+      addSerie(div.querySelector('.series'));
+    }
+
+    function addSerie(box) {
+      const d = document.createElement('div');
+      d.className = 'serie';
+      d.innerHTML = `<input class="s-rep" type="number" min="1" placeholder="Repetições"><input class="s-carga" type="number" min="0" step="0.5" placeholder="Carga (kg)">`;
+      box.appendChild(d);
+    }
+
+    function coletar() {
+      return [...document.querySelectorAll('.exercicio')].map((ex) => ({
+        nome: ex.querySelector('.ex-nome').value.trim(),
+        descanso: Number(ex.querySelector('.ex-descanso').value) || 0,
+        series: [...ex.querySelectorAll('.serie')].map((s) => ({
+          repeticoes: Number(s.querySelector('.s-rep').value),
+          carga: Number(s.querySelector('.s-carga').value) || 0,
+        })).filter((s) => s.repeticoes > 0),
+      })).filter((e) => e.nome);
+    }
+
+    async function salvar() {
+      $('erro').textContent = ''; $('ok').textContent = '';
+      const exercicios = coletar();
+      if (!$('titulo').value.trim() || !$('duracao').value || !exercicios.length) {
+        $('erro').textContent = 'Preencha título, duração e ao menos um exercício.'; return;
+      }
+      $('salvar').disabled = true;
+      try {
+        await api('/api/treinos', {
+          method: 'POST',
+          body: JSON.stringify({
+            titulo: $('titulo').value.trim(),
+            duracao_treino: Number($('duracao').value),
+            usuarioId: getUser().id,
+            exercicios,
+          }),
+        });
+        $('ok').textContent = 'Treino salvo!';
+        $('titulo').value = ''; $('duracao').value = ''; $('exercicios').innerHTML = ''; addExercicio();
+        carregar();
+      } catch (e) { $('erro').textContent = e.message; }
+      finally { $('salvar').disabled = false; }
+    }
+
+    async function carregar() {
+      try {
+        const data = await api('/api/treinos/' + getUser().id);
+        const treinos = Array.isArray(data) ? data : (data?.treinos || []);
+        if (!treinos.length) { $('lista').innerHTML = '<p class="muted">Nenhum treino ainda.</p>'; return; }
+        $('lista').innerHTML = treinos.map((t) => {
+          const exs = t.exercicios || t.Exercicio || [];
+          return `<div class="card"><h3>${esc(t.titulo)}</h3>
+            <p class="muted">${esc(t.duracao_treino)} min${t.data ? ' · ' + new Date(t.data).toLocaleDateString('pt-BR') : ''}</p>
+            <ul class="lista">${exs.map((e) => {
+              const ss = e.series || e.Serie || [];
+              return `<li><strong>${esc(e.nome)}</strong> <span class="muted">${ss.map((s) => `${esc(s.repeticoes)}x ${esc(s.carga)}kg`).join(' · ')}</span></li>`;
+            }).join('')}</ul></div>`;
+        }).join('');
+      } catch (e) { $('lista').innerHTML = `<p class="erro">${esc(e.message)}</p>`; }
+    }
+
+    addExercicio(); carregar();
+  </script>
+</body>
+</html>

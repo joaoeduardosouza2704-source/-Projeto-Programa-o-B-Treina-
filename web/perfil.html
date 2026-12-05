@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Perfil</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="nav" id="nav"></header>
+  <main>
+    <h1>Perfil</h1>
+    <p class="sub">Atualize seus dados. Campos em branco não são alterados.</p>
+
+    <section class="card">
+      <div class="erro" id="erro"></div><div class="ok" id="ok"></div>
+      <label>Nome</label><input id="nome">
+      <label>Username</label><input id="username">
+      <label>E-mail</label><input id="email" type="email">
+      <label>Nova senha (opcional)</label><input id="password" type="password" autocomplete="new-password">
+      <label>Avatar (imagem até 2 MB)</label><input id="avatar" type="file" accept="image/*">
+      <img id="preview" alt="" style="display:none;width:96px;height:96px;border-radius:50%;object-fit:cover;margin-bottom:14px">
+      <button class="btn" id="salvar" onclick="salvar()">Salvar alterações</button>
+    </section>
+
+    <section class="card">
+      <h3>Excluir conta</h3>
+      <p class="muted" style="margin:6px 0 12px">Remove seu usuário. Essa ação não pode ser desfeita.</p>
+      <button class="btn" style="background:#ef4444;color:#fff" onclick="excluir()">Excluir minha conta</button>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    exigirLogin(); montarNav('perfil.html');
+    const $ = (id) => document.getElementById(id);
+    const id = getUser().id;
+
+    async function carregar() {
+      try {
+        const data = await api('/api/users/' + id);
+        const u = data?.user || data;
+        $('nome').value = u.nome || ''; $('username').value = u.username || ''; $('email').value = u.email || '';
+      } catch (e) { $('erro').textContent = e.message; }
+    }
+
+    $('avatar').addEventListener('change', (e) => {
+      const f = e.target.files[0];
+      if (!f) { $('preview').style.display = 'none'; return; }
+      if (f.size > 2 * 1024 * 1024) { $('erro').textContent = 'A imagem deve ter no máximo 2 MB.'; e.target.value = ''; return; }
+      $('preview').src = URL.createObjectURL(f); $('preview').style.display = 'block';
+    });
+
+    async function salvar() {
+      $('erro').textContent = ''; $('ok').textContent = '';
+      const fd = new FormData();
+      ['nome', 'username', 'email', 'password'].forEach((c) => { const v = $(c).value.trim(); if (v) fd.append(c, v); });
+      if ($('avatar').files[0]) fd.append('avatar', $('avatar').files[0]);
+      $('salvar').disabled = true;
+      try {
+        await api('/api/users/' + id, { method: 'PATCH', body: fd });
+        localStorage.setItem('user', JSON.stringify({ ...getUser(), nome: $('nome').value.trim() || getUser().nome, email: $('email').value.trim() || getUser().email }));
+        $('password').value = '';
+        $('ok').textContent = 'Dados atualizados!';
+      } catch (e) { $('erro').textContent = e.message; }
+      finally { $('salvar').disabled = false; }
+    }
+
+    async function excluir() {
+      if (!confirm('Tem certeza que deseja excluir sua conta?')) return;
+      try { await api('/api/users/' + id, { method: 'DELETE' }); sair(); }
+      catch (e) { $('erro').textContent = e.message; }
+    }
+    carregar();
+  </script>
+</body>
+</html>

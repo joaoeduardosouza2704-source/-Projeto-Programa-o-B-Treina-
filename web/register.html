@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cadastro</title><link rel="stylesheet" href="style.css">
+  <style>body { display: grid; place-items: center; } .box { width: 100%; max-width: 380px; }</style>
+</head>
+<body>
+  <main class="box">
+    <div class="card">
+      <h1>Criar conta</h1>
+      <p class="sub">Preencha seus dados para começar</p>
+      <div class="erro" id="erro"></div><div class="ok" id="ok"></div>
+
+      <label>Nome</label><input id="nome" autocomplete="name">
+      <label>Username</label><input id="username" autocomplete="username">
+      <label>E-mail</label><input id="email" type="email" autocomplete="email">
+      <label>Senha</label><input id="password" type="password" autocomplete="new-password">
+
+      <button class="btn" id="criar" style="width:100%" onclick="criar()">Criar conta</button>
+      <p class="muted" style="text-align:center;margin-top:16px">Já tem conta? <a href="login.html" style="color:#22c55e">Entrar</a></p>
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    async function criar() {
+      $('erro').textContent = ''; $('ok').textContent = '';
+      const body = { nome: $('nome').value.trim(), username: $('username').value.trim(), email: $('email').value.trim(), password: $('password').value };
+      if (Object.values(body).some((v) => !v)) { $('erro').textContent = 'Preencha todos os campos.'; return; }
+      $('criar').disabled = true;
+      try {
+        // POST /api/users é público (não precisa de token)
+        const res = await fetch(API_URL + '/api/users', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || data.error?.message || data.error || 'Erro ao criar conta');
+        $('ok').textContent = 'Conta criada! Redirecionando para o login...';
+        setTimeout(() => (location.href = 'login.html'), 1200);
+      } catch (e) { $('erro').textContent = e.message; $('criar').disabled = false; }
+    }
+    document.addEventListener('keydown', (e) => e.key === 'Enter' && criar());
+  </script>
+</body>
+</html>

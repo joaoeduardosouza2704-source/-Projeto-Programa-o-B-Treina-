@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Início</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="nav" id="nav"></header>
+  <main>
+    <h1 id="ola">Olá!</h1>
+    <p class="sub">O que vamos registrar hoje?</p>
+    <div class="grid">
+      <a class="card" href="treinos.html"><h3>🏋️ Treinos</h3><p class="muted">Veja e crie seus treinos</p></a>
+      <a class="card" href="suplementos.html"><h3>💊 Suplementos</h3><p class="muted">Cadastre seus suplementos</p></a>
+      <a class="card" href="perfil.html"><h3>👤 Perfil</h3><p class="muted">Edite seus dados e avatar</p></a>
+    </div>
+  </main>
+  <script src="app.js"></script>
+  <script>
+    exigirLogin(); montarNav('home.html');
+    document.getElementById('ola').textContent = 'Olá, ' + (getUser()?.nome || '') + '!';
+  </script>
+</body>
+</html>

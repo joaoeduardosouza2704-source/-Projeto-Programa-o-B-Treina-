@@ -1,4 +1,5 @@
 import "dotenv/config";
+import path from "path";
 import { loadConfig } from "./config";
 import {AppError} from "./errors/AppError";
 import express, { type Request, type Response, type NextFunction } from "express";
@@ -18,7 +19,12 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   next();
 });
 app.use(express.json())
+app.use(express.static(path.join(process.cwd(), "web"))); 
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+
+app.get("/", (req: Request, res: Response) => {
+  res.redirect("/login.html");
+});
 
 app.use(usersRoutes);
 app.use(treinosRoutes);

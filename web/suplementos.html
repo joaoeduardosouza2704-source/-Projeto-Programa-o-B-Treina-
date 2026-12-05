@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Suplementos</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="nav" id="nav"></header>
+  <main>
+    <h1>Suplementos</h1>
+    <p class="sub">Cadastre os suplementos que você usa</p>
+
+    <section class="card">
+      <div class="erro" id="erro"></div><div class="ok" id="ok"></div>
+      <label>Nome</label><input id="nome" placeholder="Ex.: Creatina">
+      <div class="row">
+        <div><label>Dosagem</label><input id="dosagem" placeholder="Ex.: 5g"></div>
+        <div><label>Horário (opcional)</label><input id="horario" placeholder="Ex.: 08:00"></div>
+      </div>
+      <button class="btn" id="salvar" onclick="salvar()">Cadastrar</button>
+    </section>
+
+    <h3 style="margin:24px 0 4px">Cadastrados neste navegador</h3>
+    <p class="muted" style="margin-bottom:12px">O backend ainda não tem rota para listar suplementos, então esta lista só mostra o que foi cadastrado por aqui.</p>
+    <div id="lista"></div>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    exigirLogin(); montarNav('suplementos.html');
+    const $ = (id) => document.getElementById(id);
+    const chave = () => 'suplementos_' + getUser().id;
+    const lerLocal = () => { try { return JSON.parse(localStorage.getItem(chave())) || []; } catch { return []; } };
+
+    function desenhar() {
+      const l = lerLocal();
+      $('lista').innerHTML = l.length
+        ? l.map((s) => `<div class="card"><strong>${esc(s.nome)}</strong> <span class="muted">${esc(s.dosagem)}${s.horario ? ' · ' + esc(s.horario) : ''}</span></div>`).join('')
+        : '<p class="muted">Nada por aqui ainda.</p>';
+    }
+
+    async function salvar() {
+      $('erro').textContent = ''; $('ok').textContent = '';
+      const body = {
+        nome: $('nome').value.trim(),
+        dosagem: $('dosagem').value.trim(),
+        horario: $('horario').value.trim() || undefined,
+        usuarioID: getUser().id,
+      };
+      if (!body.nome || !body.dosagem) { $('erro').textContent = 'Preencha nome e dosagem.'; return; }
+      $('salvar').disabled = true;
+      try {
+        await api('/api/usuarios/suplementos', { method: 'POST', body: JSON.stringify(body) });
+        localStorage.setItem(chave(), JSON.stringify([body, ...lerLocal()]));
+        $('ok').textContent = 'Suplemento cadastrado!';
+        ['nome', 'dosagem', 'horario'].forEach((i) => ($(i).value = ''));
+        desenhar();
+      } catch (e) { $('erro').textContent = e.message; }
+      finally { $('salvar').disabled = false; }
+    }
+    desenhar();
+  </script>
+</body>
+</html>
