@@ -29,3 +29,26 @@ input:focus { outline: 2px solid #22c55e; border-color: transparent; }
 .serie input { margin-bottom: 8px; }
 ul.lista { list-style: none; padding: 0; }
 ul.lista li { padding: 6px 0; border-bottom: 1px solid #334155; }
+.avatar-bolinha { position: relative; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; background: #334155; color: #22c55e; border: 2px solid #22c55e; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; text-transform: uppercase; flex-shrink: 0; }
+.avatar-bolinha img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
+.avatar-bolinha.com-foto img { display: block; }
+.avatar-bolinha.com-foto .avatar-inicial { display: none; }
+.avatar-bolinha.lg { width: 52px; height: 52px; font-size: 1.2rem; }
+.avatar-bolinha.xl { width: 104px; height: 104px; font-size: 2rem; }
+.avatar-upload { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+.avatar-picker { position: relative; display: inline-flex; cursor: pointer; }
+.avatar-picker:hover .avatar-bolinha { outline: 3px solid rgba(34, 197, 94, .35); }
+.avatar-badge { position: absolute; right: 0; bottom: 0; width: 30px; height: 30px; border-radius: 50%; background: #22c55e; color: #052e16; display: grid; place-items: center; font-size: .85rem; border: 2px solid #1e293b; }
+.perfil-topo { display: flex; align-items: center; gap: 14px; margin-bottom: 6px; }
+header.nav a.nav-avatar { padding: 2px; border-radius: 50%; display: inline-flex; }
+header.nav a.nav-avatar:hover, header.nav a.nav-avatar.ativo { background: transparent; }
+.card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.inline-form { margin-top: 12px; padding: 12px; border: 1px solid #334155; border-radius: 8px; background: #0f172a; }
+.inline-form input { margin-bottom: 10px; }
+.ex-item { padding: 10px 0; border-bottom: 1px solid #334155; }
+.ex-item:last-child { border-bottom: 0; }
+.serie-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 5px 8px; font-size: .85rem; }
+.chip button { background: none; border: 0; color: #94a3b8; cursor: pointer; padding: 0 2px; font-size: .85rem; }
+.chip button:hover { color: #fff; }

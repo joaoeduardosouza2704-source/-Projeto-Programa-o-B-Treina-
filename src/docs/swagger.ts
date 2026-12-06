@@ -29,6 +29,7 @@ const swaggerOptions: Options = {
         "./src/users/*.ts",
         "./src/treinos/*.ts",
         "./src/suplementos/*.ts",
+        "./src/avaliacoes/*.ts",
     ],
 };
 

@@ -64,6 +64,31 @@ router.get("/api/users/:id", middlewareAutorizarJwT, usersController.findByID);
 
 /**
  * @swagger
+ * /api/users/{id}/avatar:
+ *   get:
+ *     summary: Retorna a imagem de avatar de um usuário
+ *     tags: [Users]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         schema:
+ *           type: string
+ *         required: true
+ *         description: ID do usuário
+ *     responses:
+ *       200:
+ *         description: Imagem do avatar retornada com sucesso
+ *       401:
+ *         description: Não autorizado (token ausente ou inválido)
+ *       404:
+ *         description: Usuário ou avatar não encontrado
+ */
+router.get("/api/users/:id/avatar", middlewareAutorizarJwT, usersController.getAvatar);
+
+/**
+ * @swagger
  * /api/users:
  *   post:
  *     summary: Cria um novo usuário

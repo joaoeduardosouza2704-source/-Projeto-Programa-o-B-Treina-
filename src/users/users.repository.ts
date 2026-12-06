@@ -15,6 +15,7 @@ export async function findAll() {
                 nome: dadosprisma.nome,
                 username: dadosprisma.username,
                 email: dadosprisma.email,
+                avatarMimeType: dadosprisma.avatarMimeType,
             },
             dadosprisma.id,
             dadosprisma.criadoEm
@@ -44,10 +45,22 @@ export async function getbyID(usuarioID: string) {
             nome: usuarioPrisma.nome,
             username: usuarioPrisma.username,
             email: usuarioPrisma.email,
+            avatarMimeType: usuarioPrisma.avatarMimeType,
         },
         usuarioPrisma.id,
         usuarioPrisma.criadoEm
     );
+}
+
+export async function getAvatarById(usuarioID: string) {
+    return prisma.usuario.findUnique({
+        where: { id: usuarioID },
+        select: {
+            id: true,
+            avatar: true,
+            avatarMimeType: true,
+        },
+    });
 }
 
 export async function createUser(novoUsuario: User) {
@@ -100,9 +113,26 @@ export async function findbyEmail(user_email: string) {
 }
 
 export async function deleteById(id: string) {
-    await prisma.usuario.delete({
-        where: { id },
-    });
+    await prisma.$transaction([
+        prisma.serie.deleteMany({
+            where: { Exercicio: { Treino: { usuarioId: id } } },
+        }),
+        prisma.exercicio.deleteMany({
+            where: { Treino: { usuarioId: id } },
+        }),
+        prisma.treino.deleteMany({
+            where: { usuarioId: id },
+        }),
+        prisma.suplemento.deleteMany({
+            where: { usuarioID: id },
+        }),
+        prisma.avaliacaoFisica.deleteMany({
+            where: { usuarioID: id },
+        }),
+        prisma.usuario.delete({
+            where: { id },
+        }),
+    ]);
 }
 
 export async function updateUser(id: string, Usuario: Partial<UsersProps>) {

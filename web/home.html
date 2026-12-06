@@ -7,11 +7,19 @@
 <body>
   <header class="nav" id="nav"></header>
   <main>
-    <h1 id="ola">Olá!</h1>
+    <div class="perfil-topo">
+      <a href="perfil.html" title="Editar foto de perfil" style="text-decoration:none">
+        <span id="home-avatar" class="avatar-bolinha lg" data-avatar-user><span class="avatar-inicial">U</span><img alt="Foto de perfil"></span>
+      </a>
+      <div>
+        <h1 id="ola" style="margin-bottom:0">Olá!</h1>
+      </div>
+    </div>
     <p class="sub">O que vamos registrar hoje?</p>
     <div class="grid">
       <a class="card" href="treinos.html"><h3>🏋️ Treinos</h3><p class="muted" id="resumo-treinos">Veja e crie seus treinos</p></a>
       <a class="card" href="suplementos.html"><h3>💊 Suplementos</h3><p class="muted" id="resumo-suplementos">Cadastre seus suplementos</p></a>
+      <a class="card" href="avaliacoes.html"><h3>📊 Avaliações</h3><p class="muted" id="resumo-avaliacoes">Acompanhe seu peso e metas</p></a>
       <a class="card" href="perfil.html"><h3>👤 Perfil</h3><p class="muted">Edite seus dados e avatar</p></a>
     </div>
   </main>
@@ -21,29 +29,43 @@
       montarNav('home.html');
       const user = getUser();
       document.getElementById('ola').textContent = 'Olá, ' + (user?.nome || '') + '!';
-
-      try {
-        const sups = JSON.parse(localStorage.getItem('suplementos_' + user.id) || '[]');
-        if (Array.isArray(sups) && sups.length) {
-          document.getElementById('resumo-suplementos').textContent = `${sups.length} suplemento(s) registrado(s) aqui`;
-        }
-      } catch {}
+      aplicarAvatarNosElementos(avatarObjectUrl);
 
       (async () => {
         try {
-          const [perfil, treinosData] = await Promise.all([
+          const [perfil, treinosData, supsData, avaliacoesData] = await Promise.all([
             api('/api/users/' + user.id),
             api('/api/treinos/' + user.id),
+            api('/api/usuarios/' + user.id + '/suplementos'),
+            api('/api/usuarios/' + user.id + '/avaliacoes'),
           ]);
           const u = perfil?.user || perfil;
           if (u?.nome) {
             document.getElementById('ola').textContent = 'Olá, ' + u.nome + '!';
-            localStorage.setItem('user', JSON.stringify({ ...user, id: u.id || user.id, nome: u.nome, email: u.email || user.email, username: u.username || user.username }));
+            localStorage.setItem('user', JSON.stringify({
+              ...user,
+              id: u.id || user.id,
+              nome: u.nome,
+              email: u.email || user.email,
+              username: u.username || user.username,
+              avatarMimeType: u.avatarMimeType ?? null,
+            }));
+            carregarAvatarUsuario(Boolean(u.avatarMimeType));
           }
           const treinos = Array.isArray(treinosData) ? treinosData : (treinosData?.treinos || []);
           document.getElementById('resumo-treinos').textContent = treinos.length
             ? `${treinos.length} treino(s) cadastrado(s)`
             : 'Veja e crie seus treinos';
+
+          const sups = Array.isArray(supsData) ? supsData : [];
+          document.getElementById('resumo-suplementos').textContent = sups.length
+            ? `${sups.length} suplemento(s) cadastrado(s)`
+            : 'Cadastre seus suplementos';
+
+          const avaliacoes = Array.isArray(avaliacoesData) ? avaliacoesData : [];
+          document.getElementById('resumo-avaliacoes').textContent = avaliacoes.length
+            ? `${avaliacoes.length} avaliação(ões) registrada(s)`
+            : 'Acompanhe seu peso e metas';
         } catch {}
       })();
     }

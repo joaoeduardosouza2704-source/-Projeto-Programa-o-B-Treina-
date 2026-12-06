@@ -44,4 +44,14 @@ public set descanso(value:number){
     }
     this._descanso = value;
 }
+
+public toJSON() {
+    return {
+        id: this._id,
+        nome: this._nome,
+        treinoId: this._treinoId,
+        descanso: this._descanso,
+        series: this._series,
+    };
+}
 }

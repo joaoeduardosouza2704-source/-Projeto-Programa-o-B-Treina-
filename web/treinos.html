@@ -8,7 +8,7 @@
   <header class="nav" id="nav"></header>
   <main>
     <h1>Treinos</h1>
-    <p class="sub">Seus treinos e um formulário para criar novos</p>
+    <p class="sub">Crie, edite e gerencie seus treinos, exercícios e séries</p>
 
     <section class="card">
       <h3 style="margin-bottom:14px">Novo treino</h3>
@@ -18,6 +18,7 @@
           <div><label for="titulo">Título</label><input id="titulo" placeholder="Ex.: Treino A - Peito" required></div>
           <div><label for="duracao">Duração (min)</label><input id="duracao" type="number" min="1" required></div>
         </div>
+        <label for="descricao">Descrição (opcional)</label><input id="descricao" placeholder="Ex.: Foco em hipertrofia">
         <div id="exercicios"></div>
         <div class="row" style="margin-top:8px">
           <button class="btn sec" type="button" onclick="addExercicio()">+ Exercício</button>
@@ -26,7 +27,8 @@
       </form>
     </section>
 
-    <h3 style="margin:24px 0 12px">Meus treinos</h3>
+    <h3 style="margin:24px 0 8px">Meus treinos</h3>
+    <div class="erro" id="lista-erro"></div>
     <div id="lista"><p class="muted">Carregando...</p></div>
   </main>
 
@@ -37,20 +39,7 @@
     if (exigirLogin()) {
       montarNav('treinos.html');
       const userId = getUser().id;
-      const cacheKey = 'treinos_cache_' + userId;
-
-      const lerCache = () => {
-        try { return JSON.parse(localStorage.getItem(cacheKey)) || {}; } catch { return {}; }
-      };
-
-      const salvarNoCache = (treino) => {
-        const id = treino?.id ?? treino?._id;
-        const exs = treino?.exercicios ?? treino?._exercicios;
-        if (!id || !Array.isArray(exs) || !exs.length) return;
-        const cache = lerCache();
-        cache[id] = exs;
-        localStorage.setItem(cacheKey, JSON.stringify(cache));
-      };
+      let treinosAtuais = [];
 
       window.addExercicio = function addExercicio() {
         const div = document.createElement('div');
@@ -61,15 +50,15 @@
             <div><label>Descanso (s)</label><input class="ex-descanso" type="number" min="0" value="60"></div>
           </div>
           <div class="series"></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <div class="actions">
             <button class="btn sec sm" type="button" onclick="addSerie(this.parentElement.previousElementSibling)">+ Série</button>
-            <button class="btn danger sm" type="button" onclick="removerExercicio(this.closest('.exercicio'))">Remover exercício</button>
+            <button class="btn danger sm" type="button" onclick="removerExercicioForm(this.closest('.exercicio'))">Remover exercício</button>
           </div>`;
         $('exercicios').appendChild(div);
         addSerie(div.querySelector('.series'));
       };
 
-      window.removerExercicio = function removerExercicio(el) {
+      window.removerExercicioForm = function removerExercicioForm(el) {
         if ($('exercicios').children.length <= 1) return;
         el.remove();
       };
@@ -80,11 +69,11 @@
         d.innerHTML = `
           <input class="s-rep" type="number" min="1" placeholder="Repetições">
           <input class="s-carga" type="number" min="0.5" step="0.5" placeholder="Carga (kg)">
-          <button class="btn sec sm" type="button" style="margin-bottom:8px" onclick="removerSerie(this.parentElement)">✕</button>`;
+          <button class="btn sec sm" type="button" style="margin-bottom:8px" onclick="removerSerieForm(this.parentElement)">✕</button>`;
         box.appendChild(d);
       };
 
-      window.removerSerie = function removerSerie(row) {
+      window.removerSerieForm = function removerSerieForm(row) {
         const box = row.parentElement;
         if (box.children.length <= 1) return;
         row.remove();
@@ -92,14 +81,12 @@
 
       function coletar() {
         const exercicios = [];
-        for (const ex of document.querySelectorAll('.exercicio')) {
+        for (const ex of document.querySelectorAll('#exercicios .exercicio')) {
           const nome = ex.querySelector('.ex-nome').value.trim();
           const descansoRaw = ex.querySelector('.ex-descanso').value;
           const descanso = descansoRaw === '' ? 0 : Number(descansoRaw);
 
-          if (!nome) {
-            throw new Error('Informe o nome de todos os exercícios.');
-          }
+          if (!nome) throw new Error('Informe o nome de todos os exercícios.');
           if (!Number.isFinite(descanso) || descanso < 0) {
             throw new Error(`O descanso de "${nome}" não pode ser negativo.`);
           }
@@ -113,11 +100,7 @@
             }
             series.push({ repeticoes, carga });
           }
-
-          if (!series.length) {
-            throw new Error(`Adicione ao menos uma série para "${nome}".`);
-          }
-
+          if (!series.length) throw new Error(`Adicione ao menos uma série para "${nome}".`);
           exercicios.push({ nome, descanso, series });
         }
         return exercicios;
@@ -130,6 +113,7 @@
 
         const titulo = $('titulo').value.trim();
         const duracao = Number($('duracao').value);
+        const descricao = $('descricao').value.trim();
         if (!titulo || !Number.isFinite(duracao) || duracao <= 0) {
           $('erro').textContent = 'Preencha um título e uma duração maior que zero.';
           return;
@@ -143,29 +127,25 @@
           return;
         }
 
-        if (!exercicios.length) {
-          $('erro').textContent = 'Adicione ao menos um exercício.';
-          return;
-        }
-
         $('salvar').disabled = true;
         try {
-          const treinoSalvo = await api('/api/treinos', {
+          await api('/api/treinos', {
             method: 'POST',
             body: JSON.stringify({
               titulo,
               duracao_treino: duracao,
+              ...(descricao ? { descricao } : {}),
               usuarioId: userId,
               exercicios,
             }),
           });
-          salvarNoCache(treinoSalvo);
           $('ok').textContent = 'Treino salvo!';
           $('titulo').value = '';
           $('duracao').value = '';
+          $('descricao').value = '';
           $('exercicios').innerHTML = '';
           addExercicio();
-          carregar();
+          await carregar();
         } catch (err) {
           $('erro').textContent = err.message;
         } finally {
@@ -173,35 +153,315 @@
         }
       }
 
+      window.togglePainel = function togglePainel(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.style.display = el.style.display === 'none' ? 'block' : 'none';
+      };
+
+      window.salvarEdicaoTreino = async function salvarEdicaoTreino(e, treinoId) {
+        e.preventDefault();
+        $('lista-erro').textContent = '';
+        const form = e.target;
+        const titulo = form.titulo.value.trim();
+        const duracao_treino = Number(form.duracao.value);
+        const descricao = form.descricao.value.trim();
+
+        if (!titulo || !Number.isFinite(duracao_treino) || duracao_treino <= 0) {
+          $('lista-erro').textContent = 'Informe título e duração maiores que zero.';
+          return;
+        }
+
+        try {
+          await api('/api/treinos/' + treinoId, {
+            method: 'PATCH',
+            body: JSON.stringify({ titulo, duracao_treino, descricao: descricao || null }),
+          });
+          await carregar();
+        } catch (err) {
+          $('lista-erro').textContent = err.message;
+        }
+      };
+
+      window.excluirTreino = async function excluirTreino(treinoId) {
+        if (!confirm('Excluir este treino e todos os seus exercícios e séries?')) return;
+        $('lista-erro').textContent = '';
+        try {
+          await api('/api/treinos/' + treinoId, { method: 'DELETE' });
+          await carregar();
+        } catch (err) {
+          $('lista-erro').textContent = err.message;
+        }
+      };
+
+      window.adicionarExercicioNoTreino = async function adicionarExercicioNoTreino(e, treinoId) {
+        e.preventDefault();
+        $('lista-erro').textContent = '';
+        const form = e.target;
+        const nome = form.nome.value.trim();
+        const descanso = form.descanso.value === '' ? 0 : Number(form.descanso.value);
+        const repeticoes = Number(form.repeticoes.value);
+        const carga = Number(form.carga.value);
+
+        if (!nome || !Number.isFinite(descanso) || descanso < 0 || !Number.isFinite(repeticoes) || repeticoes <= 0 || !Number.isFinite(carga) || carga <= 0) {
+          $('lista-erro').textContent = 'Preencha nome, descanso (>= 0), repetições (> 0) e carga (> 0).';
+          return;
+        }
+
+        try {
+          await api(`/api/treinos/${treinoId}/exercicios`, {
+            method: 'POST',
+            body: JSON.stringify({
+              nome,
+              descanso,
+              series: [{ repeticoes, carga }],
+            }),
+          });
+          await carregar();
+        } catch (err) {
+          $('lista-erro').textContent = err.message;
+        }
+      };
+
+      window.salvarEdicaoExercicio = async function salvarEdicaoExercicio(e, exercicioId) {
+        e.preventDefault();
+        $('lista-erro').textContent = '';
+        const form = e.target;
+        const nome = form.nome.value.trim();
+        const descanso = form.descanso.value === '' ? null : Number(form.descanso.value);
+
+        if (!nome || (descanso !== null && (!Number.isFinite(descanso) || descanso < 0))) {
+          $('lista-erro').textContent = 'Informe um nome válido e descanso >= 0.';
+          return;
+        }
+
+        try {
+          await api('/api/exercicios/' + exercicioId, {
+            method: 'PATCH',
+            body: JSON.stringify({ nome, descanso }),
+          });
+          await carregar();
+        } catch (err) {
+          $('lista-erro').textContent = err.message;
+        }
+      };
+
+      window.excluirExercicio = async function excluirExercicio(exercicioId) {
+        if (!confirm('Excluir este exercício e suas séries?')) return;
+        $('lista-erro').textContent = '';
+        try {
+          await api('/api/exercicios/' + exercicioId, { method: 'DELETE' });
+          await carregar();
+        } catch (err) {
+          $('lista-erro').textContent = err.message;
+        }
+      };
+
+      window.adicionarSerieNoExercicio = async function adicionarSerieNoExercicio(e, exercicioId) {
+        e.preventDefault();
+        $('lista-erro').textContent = '';
+        const form = e.target;
+        const repeticoes = Number(form.repeticoes.value);
+        const carga = Number(form.carga.value);
+
+        if (!Number.isFinite(repeticoes) || repeticoes <= 0 || !Number.isFinite(carga) || carga <= 0) {
+          $('lista-erro').textContent = 'Informe repetições (> 0) e carga (> 0).';
+          return;
+        }
+
+        try {
+          await api(`/api/exercicios/${exercicioId}/series`, {
+            method: 'POST',
+            body: JSON.stringify({ repeticoes, carga }),
+          });
+          await carregar();
+        } catch (err) {
+          $('lista-erro').textContent = err.message;
+        }
+      };
+
+      window.salvarEdicaoSerie = async function salvarEdicaoSerie(e, serieId) {
+        e.preventDefault();
+        $('lista-erro').textContent = '';
+        const form = e.target;
+        const numero_serie = Number(form.numero_serie.value);
+        const repeticoes = Number(form.repeticoes.value);
+        const carga = Number(form.carga.value);
+
+        if (!Number.isFinite(numero_serie) || numero_serie <= 0 || !Number.isFinite(repeticoes) || repeticoes <= 0 || !Number.isFinite(carga) || carga <= 0) {
+          $('lista-erro').textContent = 'Número da série, repetições e carga devem ser maiores que zero.';
+          return;
+        }
+
+        try {
+          await api('/api/series/' + serieId, {
+            method: 'PATCH',
+            body: JSON.stringify({ numero_serie, repeticoes, carga }),
+          });
+          await carregar();
+        } catch (err) {
+          $('lista-erro').textContent = err.message;
+        }
+      };
+
+      window.excluirSerie = async function excluirSerie(serieId) {
+        if (!confirm('Excluir esta série?')) return;
+        $('lista-erro').textContent = '';
+        try {
+          await api('/api/series/' + serieId, { method: 'DELETE' });
+          await carregar();
+        } catch (err) {
+          $('lista-erro').textContent = err.message;
+        }
+      };
+
+      function renderizarTreinos() {
+        if (!treinosAtuais.length) {
+          $('lista').innerHTML = '<p class="muted">Nenhum treino ainda.</p>';
+          return;
+        }
+
+        $('lista').innerHTML = treinosAtuais.map((t) => {
+          const tid = t.id ?? t._id;
+          const titulo = t.titulo ?? t._titulo ?? 'Treino';
+          const duracao = t.duracao_treino ?? t._duracao_treino ?? '';
+          const descricao = t.descricao ?? t._descricao ?? '';
+          const dataRaw = t.data ?? t._data;
+          const dataFmt = dataRaw && !Number.isNaN(Date.parse(dataRaw))
+            ? new Date(dataRaw).toLocaleDateString('pt-BR')
+            : '';
+          const exs = t.Exercicio ?? t.exercicios ?? t._exercicios ?? [];
+
+          return `
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h3>${esc(titulo)}</h3>
+                  <p class="muted">${esc(duracao)} min${dataFmt ? ' · ' + dataFmt : ''}${descricao ? ' · ' + esc(descricao) : ''}</p>
+                </div>
+                <div class="actions">
+                  <button class="btn sec sm" type="button" onclick="togglePainel('edit-t-${esc(tid)}')">Editar</button>
+                  <button class="btn sec sm" type="button" onclick="togglePainel('add-ex-${esc(tid)}')">+ Exercício</button>
+                  <button class="btn danger sm" type="button" onclick="excluirTreino('${esc(tid)}')">Excluir</button>
+                </div>
+              </div>
+
+              <form id="edit-t-${esc(tid)}" class="inline-form" style="display:none" onsubmit="salvarEdicaoTreino(event, '${esc(tid)}')">
+                <div class="row">
+                  <div><label>Título</label><input name="titulo" value="${esc(titulo)}" required></div>
+                  <div><label>Duração (min)</label><input name="duracao" type="number" min="1" value="${esc(duracao)}" required></div>
+                </div>
+                <label>Descrição</label><input name="descricao" value="${esc(descricao)}">
+                <div class="actions">
+                  <button class="btn sm" type="submit">Salvar</button>
+                  <button class="btn sec sm" type="button" onclick="togglePainel('edit-t-${esc(tid)}')">Cancelar</button>
+                </div>
+              </form>
+
+              <form id="add-ex-${esc(tid)}" class="inline-form" style="display:none" onsubmit="adicionarExercicioNoTreino(event, '${esc(tid)}')">
+                <div class="row">
+                  <div><label>Novo exercício</label><input name="nome" placeholder="Ex.: Puxada frontal" required></div>
+                  <div><label>Descanso (s)</label><input name="descanso" type="number" min="0" value="60"></div>
+                </div>
+                <div class="row">
+                  <div><label>1ª série - Repetições</label><input name="repeticoes" type="number" min="1" required></div>
+                  <div><label>1ª série - Carga (kg)</label><input name="carga" type="number" min="0.5" step="0.5" required></div>
+                </div>
+                <div class="actions">
+                  <button class="btn sm" type="submit">Adicionar exercício</button>
+                  <button class="btn sec sm" type="button" onclick="togglePainel('add-ex-${esc(tid)}')">Cancelar</button>
+                </div>
+              </form>
+
+              ${exs.length ? `<div style="margin-top:10px">${exs.map((ex) => {
+                const exId = ex.id ?? ex._id;
+                const exNome = ex.nome ?? ex._nome;
+                const exDesc = ex.descanso ?? ex._descanso;
+                const ss = ex.Serie ?? ex.series ?? ex._series ?? [];
+
+                return `
+                  <div class="ex-item">
+                    <div class="card-head">
+                      <div>
+                        <strong>${esc(exNome)}</strong>
+                        ${exDesc != null ? `<span class="muted"> · descanso ${esc(exDesc)}s</span>` : ''}
+                      </div>
+                      <div class="actions">
+                        <button class="btn sec sm" type="button" onclick="togglePainel('edit-ex-${esc(exId)}')">Editar</button>
+                        <button class="btn sec sm" type="button" onclick="togglePainel('add-s-${esc(exId)}')">+ Série</button>
+                        <button class="btn danger sm" type="button" onclick="excluirExercicio('${esc(exId)}')">Excluir</button>
+                      </div>
+                    </div>
+
+                    <form id="edit-ex-${esc(exId)}" class="inline-form" style="display:none" onsubmit="salvarEdicaoExercicio(event, '${esc(exId)}')">
+                      <div class="row">
+                        <div><label>Exercício</label><input name="nome" value="${esc(exNome)}" required></div>
+                        <div><label>Descanso (s)</label><input name="descanso" type="number" min="0" value="${exDesc != null ? esc(exDesc) : ''}"></div>
+                      </div>
+                      <div class="actions">
+                        <button class="btn sm" type="submit">Salvar</button>
+                        <button class="btn sec sm" type="button" onclick="togglePainel('edit-ex-${esc(exId)}')">Cancelar</button>
+                      </div>
+                    </form>
+
+                    <form id="add-s-${esc(exId)}" class="inline-form" style="display:none" onsubmit="adicionarSerieNoExercicio(event, '${esc(exId)}')">
+                      <div class="row">
+                        <div><label>Repetições</label><input name="repeticoes" type="number" min="1" required></div>
+                        <div><label>Carga (kg)</label><input name="carga" type="number" min="0.5" step="0.5" required></div>
+                      </div>
+                      <div class="actions">
+                        <button class="btn sm" type="submit">Adicionar série</button>
+                        <button class="btn sec sm" type="button" onclick="togglePainel('add-s-${esc(exId)}')">Cancelar</button>
+                      </div>
+                    </form>
+
+                    <div class="serie-chips">
+                      ${ss.map((s) => {
+                        const sid = s.id ?? s._id;
+                        const num = s.numero_serie ?? s._numero_serie;
+                        const rep = s.repeticoes ?? s._repeticoes;
+                        const carga = s.carga ?? s._carga;
+                        return `
+                          <span class="chip">
+                            <span>${esc(num)}ª: ${esc(rep)}x ${esc(carga)}kg</span>
+                            <button type="button" title="Editar série" onclick="togglePainel('edit-s-${esc(sid)}')">✎</button>
+                            <button type="button" title="Excluir série" onclick="excluirSerie('${esc(sid)}')">✕</button>
+                          </span>
+                        `;
+                      }).join('')}
+                    </div>
+
+                    ${ss.map((s) => {
+                      const sid = s.id ?? s._id;
+                      const num = s.numero_serie ?? s._numero_serie;
+                      const rep = s.repeticoes ?? s._repeticoes;
+                      const carga = s.carga ?? s._carga;
+                      return `
+                        <form id="edit-s-${esc(sid)}" class="inline-form" style="display:none" onsubmit="salvarEdicaoSerie(event, '${esc(sid)}')">
+                          <div class="row">
+                            <div><label>Série nº</label><input name="numero_serie" type="number" min="1" value="${esc(num)}" required></div>
+                            <div><label>Repetições</label><input name="repeticoes" type="number" min="1" value="${esc(rep)}" required></div>
+                            <div><label>Carga (kg)</label><input name="carga" type="number" min="0.5" step="0.5" value="${esc(carga)}" required></div>
+                          </div>
+                          <div class="actions">
+                            <button class="btn sm" type="submit">Salvar série</button>
+                            <button class="btn sec sm" type="button" onclick="togglePainel('edit-s-${esc(sid)}')">Cancelar</button>
+                          </div>
+                        </form>
+                      `;
+                    }).join('')}
+                  </div>
+                `;
+              }).join('')}</div>` : '<p class="muted" style="margin-top:8px">Sem exercícios neste treino.</p>'}
+            </div>`;
+        }).join('');
+      }
+
       async function carregar() {
         try {
           const data = await api('/api/treinos/' + userId);
-          const treinos = Array.isArray(data) ? data : (data?.treinos || []);
-          if (!treinos.length) {
-            $('lista').innerHTML = '<p class="muted">Nenhum treino ainda.</p>';
-            return;
-          }
-
-          const cache = lerCache();
-          $('lista').innerHTML = treinos.map((t) => {
-            const tid = t.id ?? t._id;
-            const titulo = t.titulo ?? t._titulo ?? 'Treino sem título';
-            const duracao = t.duracao_treino ?? t._duracao_treino;
-            const dataRaw = t.data ?? t._data;
-            const dataFmt = dataRaw && !Number.isNaN(Date.parse(dataRaw))
-              ? new Date(dataRaw).toLocaleDateString('pt-BR')
-              : '';
-            const exsApi = t.exercicios ?? t._exercicios ?? t.Exercicio ?? [];
-            const exs = exsApi.length ? exsApi : (cache[tid] || []);
-
-            return `<div class="card"><h3>${esc(titulo)}</h3>
-              <p class="muted">${duracao != null ? esc(duracao) + ' min' : ''}${dataFmt ? ' · ' + dataFmt : ''}</p>
-              ${exs.length ? `<ul class="lista">${exs.map((ex) => {
-                const exNome = ex.nome ?? ex._nome;
-                const ss = ex.series ?? ex._series ?? ex.Serie ?? [];
-                return `<li><strong>${esc(exNome)}</strong> <span class="muted">${ss.map((s) => `${esc(s.repeticoes ?? s._repeticoes)}x ${esc(s.carga ?? s._carga)}kg`).join(' · ')}</span></li>`;
-              }).join('')}</ul>` : ''}</div>`;
-          }).join('');
+          treinosAtuais = Array.isArray(data) ? data : (data?.treinos || []);
+          renderizarTreinos();
         } catch (err) {
           $('lista').innerHTML = `<p class="erro">${esc(err.message)}</p>`;
         }

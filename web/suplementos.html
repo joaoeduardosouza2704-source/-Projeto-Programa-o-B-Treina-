@@ -8,7 +8,7 @@
   <header class="nav" id="nav"></header>
   <main>
     <h1>Suplementos</h1>
-    <p class="sub">Cadastre os suplementos que você usa</p>
+    <p class="sub">Cadastre, edite e gerencie os suplementos que você usa</p>
 
     <section class="card">
       <form id="form-suplemento" novalidate>
@@ -22,9 +22,9 @@
       </form>
     </section>
 
-    <h3 style="margin:24px 0 4px">Cadastrados neste navegador</h3>
-    <p class="muted" style="margin-bottom:12px">O backend ainda não tem rota para listar suplementos, então esta lista só mostra o que foi cadastrado por aqui.</p>
-    <div id="lista"></div>
+    <h3 style="margin:24px 0 8px">Meus suplementos</h3>
+    <div class="erro" id="lista-erro"></div>
+    <div id="lista"><p class="muted">Carregando...</p></div>
   </main>
 
   <script src="app.js"></script>
@@ -34,16 +34,92 @@
     if (exigirLogin()) {
       montarNav('suplementos.html');
       const userId = getUser().id;
-      const chave = 'suplementos_' + userId;
-      const lerLocal = () => {
-        try { return JSON.parse(localStorage.getItem(chave)) || []; } catch { return []; }
+      let suplementosAtuais = [];
+
+      window.toggleEdicao = function toggleEdicao(id) {
+        const el = document.getElementById('edit-sup-' + id);
+        if (!el) return;
+        el.style.display = el.style.display === 'none' ? 'block' : 'none';
+      };
+
+      window.salvarEdicao = async function salvarEdicao(e, id) {
+        e.preventDefault();
+        $('lista-erro').textContent = '';
+        const form = e.target;
+        const nome = form.nome.value.trim();
+        const dosagem = form.dosagem.value.trim();
+        const horario = form.horario.value.trim();
+
+        if (!nome || !dosagem) {
+          $('lista-erro').textContent = 'Nome e dosagem não podem ficar vazios.';
+          return;
+        }
+
+        try {
+          await api('/api/suplementos/' + id, {
+            method: 'PATCH',
+            body: JSON.stringify({ nome, dosagem, horario: horario || null }),
+          });
+          await carregar();
+        } catch (err) {
+          $('lista-erro').textContent = err.message;
+        }
+      };
+
+      window.excluirSuplemento = async function excluirSuplemento(id) {
+        if (!confirm('Remover este suplemento?')) return;
+        $('lista-erro').textContent = '';
+        try {
+          await api('/api/suplementos/' + id, { method: 'DELETE' });
+          await carregar();
+        } catch (err) {
+          $('lista-erro').textContent = err.message;
+        }
       };
 
       function desenhar() {
-        const l = lerLocal();
-        $('lista').innerHTML = l.length
-          ? l.map((s) => `<div class="card"><strong>${esc(s.nome)}</strong> <span class="muted">${esc(s.dosagem)}${s.horario ? ' · ' + esc(s.horario) : ''}</span></div>`).join('')
-          : '<p class="muted">Nada por aqui ainda.</p>';
+        $('lista').innerHTML = suplementosAtuais.length
+          ? suplementosAtuais.map((s) => {
+              const sid = s.id ?? s._id;
+              const nome = s.nome ?? s._nome;
+              const dosagem = s.dosagem ?? s._dosagem;
+              const horario = s.horario ?? s._horario ?? '';
+              return `
+                <div class="card">
+                  <div class="card-head">
+                    <div>
+                      <strong>${esc(nome)}</strong>
+                      <span class="muted"> · ${esc(dosagem)}${horario ? ' · ' + esc(horario) : ''}</span>
+                    </div>
+                    <div class="actions">
+                      <button class="btn sec sm" type="button" onclick="toggleEdicao('${esc(sid)}')">Editar</button>
+                      <button class="btn danger sm" type="button" onclick="excluirSuplemento('${esc(sid)}')">Excluir</button>
+                    </div>
+                  </div>
+                  <form id="edit-sup-${esc(sid)}" class="inline-form" style="display:none" onsubmit="salvarEdicao(event, '${esc(sid)}')">
+                    <label>Nome</label><input name="nome" value="${esc(nome)}" required>
+                    <div class="row">
+                      <div><label>Dosagem</label><input name="dosagem" value="${esc(dosagem)}" required></div>
+                      <div><label>Horário</label><input name="horario" value="${esc(horario)}" placeholder="Ex.: 08:00"></div>
+                    </div>
+                    <div class="actions">
+                      <button class="btn sm" type="submit">Salvar</button>
+                      <button class="btn sec sm" type="button" onclick="toggleEdicao('${esc(sid)}')">Cancelar</button>
+                    </div>
+                  </form>
+                </div>`;
+            }).join('')
+          : '<p class="muted">Nenhum suplemento cadastrado ainda.</p>';
+      }
+
+      async function carregar() {
+        try {
+          const data = await api(`/api/usuarios/${userId}/suplementos`);
+          suplementosAtuais = Array.isArray(data) ? data : [];
+          desenhar();
+        } catch (err) {
+          $('lista').innerHTML = `<p class="erro">${esc(err.message)}</p>`;
+        }
       }
 
       async function salvar(e) {
@@ -64,21 +140,13 @@
 
         $('salvar').disabled = true;
         try {
-          const criado = await api('/api/usuarios/suplementos', {
+          await api('/api/usuarios/suplementos', {
             method: 'POST',
             body: JSON.stringify(body),
           });
-          const item = {
-            id: criado?.id ?? criado?._id,
-            nome: criado?.nome ?? criado?._nome ?? body.nome,
-            dosagem: criado?.dosagem ?? criado?._dosagem ?? body.dosagem,
-            horario: body.horario || criado?.horario || criado?._horario || undefined,
-            usuarioID: criado?.usuarioID ?? criado?._usuarioID ?? userId,
-          };
-          localStorage.setItem(chave, JSON.stringify([item, ...lerLocal()]));
           $('ok').textContent = 'Suplemento cadastrado!';
           ['nome', 'dosagem', 'horario'].forEach((i) => ($(i).value = ''));
-          desenhar();
+          await carregar();
         } catch (err) {
           $('erro').textContent = err.message;
         } finally {
@@ -87,7 +155,7 @@
       }
 
       $('form-suplemento').addEventListener('submit', salvar);
-      desenhar();
+      carregar();
     }
   </script>
 </body>

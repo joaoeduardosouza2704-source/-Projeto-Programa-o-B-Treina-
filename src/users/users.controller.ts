@@ -91,6 +91,21 @@ export async function findByID(req: Request, res: Response, next: NextFunction) 
   }
 }
 
+export async function getAvatar(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { id } = req.params;
+    if (!id) {
+      throw new AppError("ID do usuário é obrigatório.", 400, "BAD_REQUEST");
+    }
+    const avatar = await usersServices.obterAvatar(id);
+    res.setHeader("Content-Type", avatar.mimeType);
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(200).send(avatar.buffer);
+  } catch (err) {
+    return next(err);
+  }
+}
+
 export async function Delete(req: Request, res: Response, next: NextFunction) {
   try {
     const { id } = req.params;

@@ -13,12 +13,25 @@
     <section class="card">
       <form id="form-perfil" novalidate>
         <div class="erro" id="erro"></div><div class="ok" id="ok"></div>
+        <div class="avatar-upload">
+          <label for="avatar" class="avatar-picker" title="Clique para escolher uma foto">
+            <span id="perfil-avatar" class="avatar-bolinha xl" data-avatar-user>
+              <span class="avatar-inicial">U</span>
+              <img id="preview" alt="Foto de perfil">
+            </span>
+            <span class="avatar-badge">📷</span>
+          </label>
+          <div>
+            <strong>Foto de perfil</strong>
+            <p class="muted" style="margin:4px 0 8px">Clique na bolinha para escolher uma imagem (até 2 MB).</p>
+            <label for="avatar" class="btn sec sm" style="display:inline-block;margin:0;cursor:pointer">Escolher imagem</label>
+          </div>
+          <input id="avatar" type="file" accept="image/*" style="display:none">
+        </div>
         <label for="nome">Nome</label><input id="nome">
         <label for="username">Username</label><input id="username">
         <label for="email">E-mail</label><input id="email" type="email">
         <label for="password">Nova senha (opcional)</label><input id="password" type="password" autocomplete="new-password">
-        <label for="avatar">Avatar (imagem até 2 MB)</label><input id="avatar" type="file" accept="image/*">
-        <img id="preview" alt="Pré-visualização do avatar" style="display:none;width:96px;height:96px;border-radius:50%;object-fit:cover;margin-bottom:14px">
         <button class="btn" id="salvar" type="submit">Salvar alterações</button>
       </form>
     </section>
@@ -44,8 +57,7 @@
           URL.revokeObjectURL(previewUrl);
           previewUrl = null;
         }
-        $('preview').removeAttribute('src');
-        $('preview').style.display = 'none';
+        carregarAvatarUsuario();
       }
 
       async function carregar() {
@@ -61,7 +73,9 @@
             nome: u.nome || getUser().nome,
             username: u.username || getUser().username,
             email: u.email || getUser().email,
+            avatarMimeType: u.avatarMimeType ?? null,
           }));
+          carregarAvatarUsuario(Boolean(u.avatarMimeType));
         } catch (e) {
           $('erro').textContent = e.message;
         }
@@ -86,10 +100,10 @@
           limparPreview();
           return;
         }
-        limparPreview();
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
         previewUrl = URL.createObjectURL(f);
         $('preview').src = previewUrl;
-        $('preview').style.display = 'block';
+        $('perfil-avatar').classList.add('com-foto');
       });
 
       async function salvar(e) {
@@ -133,7 +147,11 @@
           }));
           $('password').value = '';
           $('avatar').value = '';
-          limparPreview();
+          if (previewUrl) {
+            URL.revokeObjectURL(previewUrl);
+            previewUrl = null;
+          }
+          await carregarAvatarUsuario(Boolean(arquivo || u?.avatarMimeType));
           $('ok').textContent = 'Dados atualizados!';
         } catch (err) {
           $('erro').textContent = err.message;

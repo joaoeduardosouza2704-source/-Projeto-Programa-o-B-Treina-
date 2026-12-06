@@ -51,4 +51,14 @@ constructor(props: SuplementosProps, id?:string){
         this._horario = value;
     }
 
+    public toJSON() {
+        return {
+            id: this._id,
+            nome: this._nome,
+            dosagem: this._dosagem,
+            horario: this._horario || null,
+            usuarioID: this._usuarioID,
+        };
+    }
+
 }

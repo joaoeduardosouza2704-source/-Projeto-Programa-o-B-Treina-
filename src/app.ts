@@ -9,6 +9,7 @@ import { swaggerSpec } from "./docs/swagger";
 import usersRoutes from "./users/users.routes";
 import treinosRoutes from "./treinos/treinos.routes";
 import suplementoRoutes from "./suplementos/suplementos.router";
+import avaliacoesRoutes from "./avaliacoes/avaliacoes.routes";
 import authRoutes from "./auth/auth.routes";
 import { errorHandler } from "./errors/errorHandler";
 
@@ -29,6 +30,7 @@ app.get("/", (req: Request, res: Response) => {
 app.use(usersRoutes);
 app.use(treinosRoutes);
 app.use(suplementoRoutes);
+app.use(avaliacoesRoutes);
 app.use(authRoutes);
 app.use((req:Request, res:Response , next:NextFunction) => {
     const err: AppError = new AppError("A rota solicitada não existe.", 404, "ROUTE_NOT_FOUND");

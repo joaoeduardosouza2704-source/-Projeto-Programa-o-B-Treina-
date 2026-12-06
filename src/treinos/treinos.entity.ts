@@ -55,4 +55,16 @@ constructor(props: TreinoProps, id?: string, data?: Date) {
         this._duracao_treino = value;
     }
     public set descricao(value: string | null) { this._descricao = value; }
+
+    public toJSON() {
+        return {
+            id: this._id,
+            titulo: this._titulo,
+            duracao_treino: this._duracao_treino,
+            descricao: this._descricao,
+            usuarioId: this._usuarioId,
+            data: this._data,
+            exercicios: this._exercicios,
+        };
+    }
 }

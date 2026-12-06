@@ -52,6 +52,20 @@ export async function ListaUser(usuarioID: string) {
     return usuario;
 }
 
+export async function obterAvatar(usuarioID: string) {
+    const usuario = await usersRepository.getAvatarById(usuarioID);
+    if (!usuario) {
+        throw new AppError("Usuário não encontrado.", 404, "NOT_FOUND");
+    }
+    if (!usuario.avatar || !usuario.avatarMimeType) {
+        throw new AppError("Avatar não encontrado.", 404, "NOT_FOUND");
+    }
+    return {
+        buffer: Buffer.from(usuario.avatar),
+        mimeType: usuario.avatarMimeType,
+    };
+}
+
 export async function deleteUser(usuarioID: string) {
     await ListaUser(usuarioID);
     return usersRepository.deleteById(usuarioID);

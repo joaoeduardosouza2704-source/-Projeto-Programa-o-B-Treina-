@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Avaliações Físicas</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="nav" id="nav"></header>
+  <main>
+    <h1>Avaliações Físicas</h1>
+    <p class="sub">Registre suas medidas atuais e metas de peso e gordura corporal</p>
+
+    <section class="card">
+      <h3 style="margin-bottom:14px">Nova avaliação</h3>
+      <form id="form-avaliacao" novalidate>
+        <div class="erro" id="erro"></div><div class="ok" id="ok"></div>
+        <div class="row">
+          <div><label for="peso_corporal">Peso atual (kg)</label><input id="peso_corporal" type="number" step="0.1" min="1" required></div>
+          <div><label for="gordura_corporal">Gordura atual (%)</label><input id="gordura_corporal" type="number" step="0.1" min="0" max="100" required></div>
+          <div><label for="idade">Idade</label><input id="idade" type="number" min="1" required></div>
+        </div>
+        <div class="row">
+          <div><label for="peso_desejado">Peso desejado (kg)</label><input id="peso_desejado" type="number" step="0.1" min="1" required></div>
+          <div><label for="gordura_corporal_desejada">Gordura desejada (%)</label><input id="gordura_corporal_desejada" type="number" step="0.1" min="0" max="100" required></div>
+        </div>
+        <button class="btn" id="salvar" type="submit">Registrar avaliação</button>
+      </form>
+    </section>
+
+    <h3 style="margin:24px 0 8px">Minhas avaliações</h3>
+    <div class="erro" id="lista-erro"></div>
+    <div id="lista"><p class="muted">Carregando...</p></div>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    if (exigirLogin()) {
+      montarNav('avaliacoes.html');
+      const userId = getUser().id;
+      let avaliacoesAtuais = [];
+
+      function validarCampos(dados) {
+        if (!Number.isFinite(dados.peso_corporal) || dados.peso_corporal <= 0) return 'Peso atual deve ser maior que zero.';
+        if (!Number.isFinite(dados.gordura_corporal) || dados.gordura_corporal < 0 || dados.gordura_corporal > 100) return 'Gordura atual deve ficar entre 0 e 100%.';
+        if (!Number.isFinite(dados.idade) || dados.idade <= 0) return 'Idade deve ser maior que zero.';
+        if (!Number.isFinite(dados.peso_desejado) || dados.peso_desejado <= 0) return 'Peso desejado deve ser maior que zero.';
+        if (!Number.isFinite(dados.gordura_corporal_desejada) || dados.gordura_corporal_desejada < 0 || dados.gordura_corporal_desejada > 100) return 'Gordura desejada deve ficar entre 0 e 100%.';
+        return '';
+      }
+
+      window.toggleEdicao = function toggleEdicao(id) {
+        const el = document.getElementById('edit-av-' + id);
+        if (!el) return;
+        el.style.display = el.style.display === 'none' ? 'block' : 'none';
+      };
+
+      window.salvarEdicao = async function salvarEdicao(e, id) {
+        e.preventDefault();
+        $('lista-erro').textContent = '';
+        const form = e.target;
+        const body = {
+          peso_corporal: Number(form.peso_corporal.value),
+          gordura_corporal: Number(form.gordura_corporal.value),
+          idade: Number(form.idade.value),
+          peso_desejado: Number(form.peso_desejado.value),
+          gordura_corporal_desejada: Number(form.gordura_corporal_desejada.value),
+        };
+        const msg = validarCampos(body);
+        if (msg) {
+          $('lista-erro').textContent = msg;
+          return;
+        }
+        try {
+          await api('/api/avaliacoes/' + id, {
+            method: 'PATCH',
+            body: JSON.stringify(body),
+          });
+          await carregar();
+        } catch (err) {
+          $('lista-erro').textContent = err.message;
+        }
+      };
+
+      window.excluirAvaliacao = async function excluirAvaliacao(id) {
+        if (!confirm('Remover esta avaliação física?')) return;
+        $('lista-erro').textContent = '';
+        try {
+          await api('/api/avaliacoes/' + id, { method: 'DELETE' });
+          await carregar();
+        } catch (err) {
+          $('lista-erro').textContent = err.message;
+        }
+      };
+
+      function desenhar() {
+        $('lista').innerHTML = avaliacoesAtuais.length
+          ? avaliacoesAtuais.map((a) => `
+              <div class="card">
+                <div class="card-head">
+                  <div>
+                    <strong>Peso: ${esc(a.peso_corporal)} kg</strong> <span class="muted">→ Meta: ${esc(a.peso_desejado)} kg</span>
+                    <p class="muted" style="margin-top:4px">
+                      Gordura: ${esc(a.gordura_corporal)}% → Meta: ${esc(a.gordura_corporal_desejada)}% · Idade: ${esc(a.idade)} anos
+                    </p>
+                  </div>
+                  <div class="actions">
+                    <button class="btn sec sm" type="button" onclick="toggleEdicao('${esc(a.id)}')">Editar</button>
+                    <button class="btn danger sm" type="button" onclick="excluirAvaliacao('${esc(a.id)}')">Excluir</button>
+                  </div>
+                </div>
+                <form id="edit-av-${esc(a.id)}" class="inline-form" style="display:none" onsubmit="salvarEdicao(event, '${esc(a.id)}')">
+                  <div class="row">
+                    <div><label>Peso atual (kg)</label><input name="peso_corporal" type="number" step="0.1" min="1" value="${esc(a.peso_corporal)}" required></div>
+                    <div><label>Gordura atual (%)</label><input name="gordura_corporal" type="number" step="0.1" min="0" max="100" value="${esc(a.gordura_corporal)}" required></div>
+                    <div><label>Idade</label><input name="idade" type="number" min="1" value="${esc(a.idade)}" required></div>
+                  </div>
+                  <div class="row">
+                    <div><label>Peso desejado (kg)</label><input name="peso_desejado" type="number" step="0.1" min="1" value="${esc(a.peso_desejado)}" required></div>
+                    <div><label>Gordura desejada (%)</label><input name="gordura_corporal_desejada" type="number" step="0.1" min="0" max="100" value="${esc(a.gordura_corporal_desejada)}" required></div>
+                  </div>
+                  <div class="actions">
+                    <button class="btn sm" type="submit">Salvar</button>
+                    <button class="btn sec sm" type="button" onclick="toggleEdicao('${esc(a.id)}')">Cancelar</button>
+                  </div>
+                </form>
+              </div>`).join('')
+          : '<p class="muted">Nenhuma avaliação registrada ainda.</p>';
+      }
+
+      async function carregar() {
+        try {
+          const data = await api(`/api/usuarios/${userId}/avaliacoes`);
+          avaliacoesAtuais = Array.isArray(data) ? data : [];
+          desenhar();
+        } catch (err) {
+          $('lista').innerHTML = `<p class="erro">${esc(err.message)}</p>`;
+        }
+      }
+
+      async function salvar(e) {
+        e.preventDefault();
+        $('erro').textContent = '';
+        $('ok').textContent = '';
+
+        const body = {
+          peso_corporal: Number($('peso_corporal').value),
+          gordura_corporal: Number($('gordura_corporal').value),
+          idade: Number($('idade').value),
+          peso_desejado: Number($('peso_desejado').value),
+          gordura_corporal_desejada: Number($('gordura_corporal_desejada').value),
+          usuarioID: userId,
+        };
+        const msg = validarCampos(body);
+        if (msg) {
+          $('erro').textContent = msg;
+          return;
+        }
+
+        $('salvar').disabled = true;
+        try {
+          await api('/api/avaliacoes', {
+            method: 'POST',
+            body: JSON.stringify(body),
+          });
+          $('ok').textContent = 'Avaliação registrada!';
+          ['peso_corporal', 'gordura_corporal', 'idade', 'peso_desejado', 'gordura_corporal_desejada'].forEach((i) => ($(i).value = ''));
+          await carregar();
+        } catch (err) {
+          $('erro').textContent = err.message;
+        } finally {
+          $('salvar').disabled = false;
+        }
+      }
+
+      $('form-avaliacao').addEventListener('submit', salvar);
+      carregar();
+    }
+  </script>
+</body>
+</html>

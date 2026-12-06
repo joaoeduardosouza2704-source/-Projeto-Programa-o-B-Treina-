@@ -57,4 +57,14 @@ public set carga(value:number){
     }
     this._carga = value;
 }
+
+public toJSON() {
+    return {
+        id: this._id,
+        numero_serie: this._numero_serie,
+        repeticoes: this._repeticoes,
+        carga: this._carga,
+        exercicioID: this._exercicioID,
+    };
+}
 }
