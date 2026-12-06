@@ -10,15 +10,43 @@
     <h1 id="ola">Olá!</h1>
     <p class="sub">O que vamos registrar hoje?</p>
     <div class="grid">
-      <a class="card" href="treinos.html"><h3>🏋️ Treinos</h3><p class="muted">Veja e crie seus treinos</p></a>
-      <a class="card" href="suplementos.html"><h3>💊 Suplementos</h3><p class="muted">Cadastre seus suplementos</p></a>
+      <a class="card" href="treinos.html"><h3>🏋️ Treinos</h3><p class="muted" id="resumo-treinos">Veja e crie seus treinos</p></a>
+      <a class="card" href="suplementos.html"><h3>💊 Suplementos</h3><p class="muted" id="resumo-suplementos">Cadastre seus suplementos</p></a>
       <a class="card" href="perfil.html"><h3>👤 Perfil</h3><p class="muted">Edite seus dados e avatar</p></a>
     </div>
   </main>
   <script src="app.js"></script>
   <script>
-    exigirLogin(); montarNav('home.html');
-    document.getElementById('ola').textContent = 'Olá, ' + (getUser()?.nome || '') + '!';
+    if (exigirLogin()) {
+      montarNav('home.html');
+      const user = getUser();
+      document.getElementById('ola').textContent = 'Olá, ' + (user?.nome || '') + '!';
+
+      try {
+        const sups = JSON.parse(localStorage.getItem('suplementos_' + user.id) || '[]');
+        if (Array.isArray(sups) && sups.length) {
+          document.getElementById('resumo-suplementos').textContent = `${sups.length} suplemento(s) registrado(s) aqui`;
+        }
+      } catch {}
+
+      (async () => {
+        try {
+          const [perfil, treinosData] = await Promise.all([
+            api('/api/users/' + user.id),
+            api('/api/treinos/' + user.id),
+          ]);
+          const u = perfil?.user || perfil;
+          if (u?.nome) {
+            document.getElementById('ola').textContent = 'Olá, ' + u.nome + '!';
+            localStorage.setItem('user', JSON.stringify({ ...user, id: u.id || user.id, nome: u.nome, email: u.email || user.email, username: u.username || user.username }));
+          }
+          const treinos = Array.isArray(treinosData) ? treinosData : (treinosData?.treinos || []);
+          document.getElementById('resumo-treinos').textContent = treinos.length
+            ? `${treinos.length} treino(s) cadastrado(s)`
+            : 'Veja e crie seus treinos';
+        } catch {}
+      })();
+    }
   </script>
 </body>
 </html>

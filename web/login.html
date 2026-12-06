@@ -23,56 +23,61 @@
     <h1>Programa o B Treina</h1>
     <p class="sub">Entre para ver seus treinos e suplementos</p>
 
-    <div id="erro"></div>
+    <form id="form-login" novalidate>
+      <div id="erro"></div>
 
-    <label for="email">E-mail</label>
-    <input id="email" type="email" autocomplete="email" required>
+      <label for="email">E-mail</label>
+      <input id="email" type="email" autocomplete="email" required>
 
-    <label for="senha">Senha</label>
-    <input id="senha" type="password" autocomplete="current-password" required>
+      <label for="senha">Senha</label>
+      <input id="senha" type="password" autocomplete="current-password" required>
 
-    <button id="entrar">Entrar</button>
+      <button id="entrar" type="submit">Entrar</button>
+    </form>
     <p style="text-align:center;margin-top:16px;font-size:.85rem;color:#94a3b8">Não tem conta? <a href="register.html" style="color:#22c55e">Cadastre-se</a></p>
   </main>
 
   <script src="app.js"></script>
   <script>
-    // AJUSTE: rota de login conforme o seu backend (a URL base fica em app.js)
-    const ROTA_LOGIN = '/api/login';
-
+    const form = document.getElementById('form-login');
     const btn = document.getElementById('entrar');
     const erro = document.getElementById('erro');
 
-    async function login() {
+    async function login(e) {
+      e.preventDefault();
       erro.textContent = '';
+
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('senha').value;
+
+      if (!email || !password) {
+        erro.textContent = 'Informe e-mail e senha.';
+        return;
+      }
+
       btn.disabled = true;
       try {
-        const res = await fetch(API_URL + ROTA_LOGIN, {
+        const data = await api('/api/login', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            email: document.getElementById('email').value,
-            password: document.getElementById('senha').value, // AJUSTE: o nome do campo pode ser "senha"
-          }),
+          auth: false,
+          body: JSON.stringify({ email, password }),
         });
-        const data = await res.json();
-        if (!res.ok) {
-          // AJUSTE: depende de como o seu middleware de erros formata a resposta do AppError
-          throw new Error(data.message || data.error?.message || data.error || 'Credenciais inválidas');
+
+        if (!data?.token || !data?.user?.id) {
+          throw new Error('Resposta inválida do servidor.');
         }
 
         localStorage.setItem('token', data.token);
-        localStorage.setItem('user', JSON.stringify(data.user)); // { id, nome, email }
+        localStorage.setItem('user', JSON.stringify(data.user));
         window.location.href = 'home.html';
-      } catch (e) {
-        erro.textContent = e.message;
+      } catch (err) {
+        erro.textContent = err.message;
       } finally {
         btn.disabled = false;
       }
     }
 
-    btn.addEventListener('click', login);
-    document.addEventListener('keydown', (e) => e.key === 'Enter' && login());
+    form.addEventListener('submit', login);
   </script>
 </body>
 </html>

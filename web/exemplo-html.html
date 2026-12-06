@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<!-- Define que o documento usa HTML5 -->
+<html lang="pt-BR">
+
+<head>
+  <!-- Head guarda configurações da página (não aparece na tela) -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aprendendo HTML - Treina Mais</title>
+  <!-- Liga o arquivo CSS externo a esta página HTML -->
+  <link rel="stylesheet" href="./exemplo-css.css" />
+</head>
+
+<body>
+  <!-- Body guarda tudo que aparece visível na tela -->
+
+  <!-- Cabeçalho da página -->
+  <header>
+    <h1>Treina Mais</h1>
+    <p>Exemplo de página usando <strong>apenas HTML básico</strong>.</p>
+  </header>
+
+  <!-- Conteúdo principal -->
+  <main>
+
+    <!-- Seção 1: Títulos, parágrafos e listas -->
+    <section>
+      <h2>1. Listas de Exercícios</h2>
+      <p>Você pode criar listas sem ordem (bolinhas) ou ordenadas (números):</p>
+
+      <h3>Lista não ordenada (ul + li)</h3>
+      <ul>
+        <li>Supino Inclinado</li>
+        <li>Agachamento Livre</li>
+        <li>Puxada Frontal</li>
+      </ul>
+
+      <h3>Lista ordenada (ol + li)</h3>
+      <ol>
+        <li>Fazer aquecimento</li>
+        <li>Anotar as séries</li>
+        <li>Finalizar o treino</li>
+      </ol>
+    </section>
+
+    <!-- Seção 2: Formulário (base para Login e CRUD) -->
+    <section>
+      <h2>2. Formulário de Login</h2>
+      <p>O <strong>form</strong> agrupa os campos que serão enviados:</p>
+2222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222
+      <form>
+        <div class="campo">
+          <!-- "for" liga o texto do label ao "id" do input -->
+          <label for="email">E-mail:</label>
+          <input
+            id="email"
+            type="email"
+            placeholder="joao@email.com"
+            required
+          />
+        </div>
+
+        <div class="campo">
+          <label for="senha">Senha:</label>
+          <input
+            id="senha"
+            type="password"
+            placeholder="Digite sua senha"
+            required
+          />
+        </div>
+
+        <button type="submit">Entrar</button>
+      </form>
+    </section>
+
+    <!-- Seção 3: Campos numéricos (exemplo de série de treino) -->
+    <section>
+      <h2>3. Exemplo de Série</h2>
+      <div class="linha-serie">
+        <div class="campo">
+          <label for="reps">Repetições:</label>
+          <input id="reps" type="number" placeholder="12" />
+        </div>
+
+        <div class="campo">
+          <label for="carga">Carga (kg):</label>
+          <input id="carga" type="number" placeholder="20" />
+        </div>
+
+        <button type="button" class="btn-secundario">+ Adicionar série</button>
+      </div>
+    </section>
+
+    <!-- Seção 4: Links -->
+    <section>
+      <h2>4. Links</h2>
+      <p>
+        <a href="http://localhost:3000/api-docs" target="_blank">
+          Abrir documentação Swagger da API
+        </a>
+      </p>
+    </section>
+
+  </main>
+
+  <!-- Rodapé -->
+  <footer>
+    <p>Projeto Treina Mais - Aula prática de HTML</p>
+  </footer>
+</body>
+
+</html>

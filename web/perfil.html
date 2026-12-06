@@ -11,65 +11,152 @@
     <p class="sub">Atualize seus dados. Campos em branco não são alterados.</p>
 
     <section class="card">
-      <div class="erro" id="erro"></div><div class="ok" id="ok"></div>
-      <label>Nome</label><input id="nome">
-      <label>Username</label><input id="username">
-      <label>E-mail</label><input id="email" type="email">
-      <label>Nova senha (opcional)</label><input id="password" type="password" autocomplete="new-password">
-      <label>Avatar (imagem até 2 MB)</label><input id="avatar" type="file" accept="image/*">
-      <img id="preview" alt="" style="display:none;width:96px;height:96px;border-radius:50%;object-fit:cover;margin-bottom:14px">
-      <button class="btn" id="salvar" onclick="salvar()">Salvar alterações</button>
+      <form id="form-perfil" novalidate>
+        <div class="erro" id="erro"></div><div class="ok" id="ok"></div>
+        <label for="nome">Nome</label><input id="nome">
+        <label for="username">Username</label><input id="username">
+        <label for="email">E-mail</label><input id="email" type="email">
+        <label for="password">Nova senha (opcional)</label><input id="password" type="password" autocomplete="new-password">
+        <label for="avatar">Avatar (imagem até 2 MB)</label><input id="avatar" type="file" accept="image/*">
+        <img id="preview" alt="Pré-visualização do avatar" style="display:none;width:96px;height:96px;border-radius:50%;object-fit:cover;margin-bottom:14px">
+        <button class="btn" id="salvar" type="submit">Salvar alterações</button>
+      </form>
     </section>
 
     <section class="card">
       <h3>Excluir conta</h3>
       <p class="muted" style="margin:6px 0 12px">Remove seu usuário. Essa ação não pode ser desfeita.</p>
-      <button class="btn" style="background:#ef4444;color:#fff" onclick="excluir()">Excluir minha conta</button>
+      <button class="btn danger" type="button" onclick="excluir()">Excluir minha conta</button>
     </section>
   </main>
 
   <script src="app.js"></script>
   <script>
-    exigirLogin(); montarNav('perfil.html');
     const $ = (id) => document.getElementById(id);
-    const id = getUser().id;
 
-    async function carregar() {
-      try {
-        const data = await api('/api/users/' + id);
-        const u = data?.user || data;
-        $('nome').value = u.nome || ''; $('username').value = u.username || ''; $('email').value = u.email || '';
-      } catch (e) { $('erro').textContent = e.message; }
+    if (exigirLogin()) {
+      montarNav('perfil.html');
+      const id = getUser().id;
+      let previewUrl = null;
+
+      function limparPreview() {
+        if (previewUrl) {
+          URL.revokeObjectURL(previewUrl);
+          previewUrl = null;
+        }
+        $('preview').removeAttribute('src');
+        $('preview').style.display = 'none';
+      }
+
+      async function carregar() {
+        try {
+          const data = await api('/api/users/' + id);
+          const u = data?.user || data;
+          $('nome').value = u.nome || '';
+          $('username').value = u.username || '';
+          $('email').value = u.email || '';
+          localStorage.setItem('user', JSON.stringify({
+            ...getUser(),
+            id: u.id || id,
+            nome: u.nome || getUser().nome,
+            username: u.username || getUser().username,
+            email: u.email || getUser().email,
+          }));
+        } catch (e) {
+          $('erro').textContent = e.message;
+        }
+      }
+
+      $('avatar').addEventListener('change', (e) => {
+        $('erro').textContent = '';
+        const f = e.target.files[0];
+        if (!f) {
+          limparPreview();
+          return;
+        }
+        if (!f.type.startsWith('image/')) {
+          $('erro').textContent = 'O arquivo selecionado precisa ser uma imagem.';
+          e.target.value = '';
+          limparPreview();
+          return;
+        }
+        if (f.size > 2 * 1024 * 1024) {
+          $('erro').textContent = 'A imagem deve ter no máximo 2 MB.';
+          e.target.value = '';
+          limparPreview();
+          return;
+        }
+        limparPreview();
+        previewUrl = URL.createObjectURL(f);
+        $('preview').src = previewUrl;
+        $('preview').style.display = 'block';
+      });
+
+      async function salvar(e) {
+        e.preventDefault();
+        $('erro').textContent = '';
+        $('ok').textContent = '';
+
+        const fd = new FormData();
+        let temDados = false;
+
+        ['nome', 'username', 'email', 'password'].forEach((c) => {
+          const v = c === 'password' ? $(c).value : $(c).value.trim();
+          if (v) {
+            fd.append(c, v);
+            temDados = true;
+          }
+        });
+
+        const arquivo = $('avatar').files[0];
+        if (arquivo) {
+          fd.append('avatar', arquivo);
+          temDados = true;
+        }
+
+        if (!temDados) {
+          $('erro').textContent = 'Informe ao menos um campo ou selecione um avatar para atualizar.';
+          return;
+        }
+
+        $('salvar').disabled = true;
+        try {
+          const atualizado = await api('/api/users/' + id, { method: 'PATCH', body: fd });
+          const u = atualizado?.user || atualizado;
+          localStorage.setItem('user', JSON.stringify({
+            ...getUser(),
+            id: u?.id || id,
+            nome: u?.nome || $('nome').value.trim() || getUser().nome,
+            username: u?.username || $('username').value.trim() || getUser().username,
+            email: u?.email || $('email').value.trim() || getUser().email,
+            avatarMimeType: u?.avatarMimeType ?? getUser().avatarMimeType ?? null,
+          }));
+          $('password').value = '';
+          $('avatar').value = '';
+          limparPreview();
+          $('ok').textContent = 'Dados atualizados!';
+        } catch (err) {
+          $('erro').textContent = err.message;
+        } finally {
+          $('salvar').disabled = false;
+        }
+      }
+
+      window.excluir = async function excluir() {
+        if (!confirm('Tem certeza que deseja excluir sua conta?')) return;
+        try {
+          await api('/api/users/' + id, { method: 'DELETE' });
+          localStorage.removeItem('suplementos_' + id);
+          localStorage.removeItem('treinos_cache_' + id);
+          sair();
+        } catch (err) {
+          $('erro').textContent = err.message;
+        }
+      };
+
+      $('form-perfil').addEventListener('submit', salvar);
+      carregar();
     }
-
-    $('avatar').addEventListener('change', (e) => {
-      const f = e.target.files[0];
-      if (!f) { $('preview').style.display = 'none'; return; }
-      if (f.size > 2 * 1024 * 1024) { $('erro').textContent = 'A imagem deve ter no máximo 2 MB.'; e.target.value = ''; return; }
-      $('preview').src = URL.createObjectURL(f); $('preview').style.display = 'block';
-    });
-
-    async function salvar() {
-      $('erro').textContent = ''; $('ok').textContent = '';
-      const fd = new FormData();
-      ['nome', 'username', 'email', 'password'].forEach((c) => { const v = $(c).value.trim(); if (v) fd.append(c, v); });
-      if ($('avatar').files[0]) fd.append('avatar', $('avatar').files[0]);
-      $('salvar').disabled = true;
-      try {
-        await api('/api/users/' + id, { method: 'PATCH', body: fd });
-        localStorage.setItem('user', JSON.stringify({ ...getUser(), nome: $('nome').value.trim() || getUser().nome, email: $('email').value.trim() || getUser().email }));
-        $('password').value = '';
-        $('ok').textContent = 'Dados atualizados!';
-      } catch (e) { $('erro').textContent = e.message; }
-      finally { $('salvar').disabled = false; }
-    }
-
-    async function excluir() {
-      if (!confirm('Tem certeza que deseja excluir sua conta?')) return;
-      try { await api('/api/users/' + id, { method: 'DELETE' }); sair(); }
-      catch (e) { $('erro').textContent = e.message; }
-    }
-    carregar();
   </script>
 </body>
 </html>
