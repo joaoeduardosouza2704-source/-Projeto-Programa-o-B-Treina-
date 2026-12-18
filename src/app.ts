@@ -23,6 +23,14 @@ app.use(express.json())
 app.use(express.static(path.join(process.cwd(), "web"))); 
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
+app.get("/api/health", (_req: Request, res: Response) => {
+  return res.status(200).json({
+    ok: true,
+    service: "treina-mais-api",
+    timestamp: new Date().toISOString(),
+  });
+});
+
 app.get("/", (req: Request, res: Response) => {
   res.redirect("/login.html");
 });
@@ -39,6 +47,7 @@ app.use((req:Request, res:Response , next:NextFunction) => {
 app.use(errorHandler);
 
 
-app.listen(config.port, () => {
- console.log(`Servidor rodando em http://localhost:${config.port}`);
+app.listen(config.port, "0.0.0.0", () => {
+  console.log(`Servidor rodando em http://localhost:${config.port}`);
+  console.log(`Acesso pela rede local: http://<IP-DO-PC>:${config.port}`);
 });
