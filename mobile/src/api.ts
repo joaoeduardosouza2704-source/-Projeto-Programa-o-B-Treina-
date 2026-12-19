@@ -10,7 +10,7 @@ function descobrirIpMetro(): string | null {
 
 const ipMetro = descobrirIpMetro();
 
-export const URL_API_PADRAO = ipMetro ? `http://${ipMetro}:3000` : 'http://10.0.0.130:3000';
+export const URL_API_PADRAO = ipMetro ? `http://${ipMetro}:3000` : 'http://10.25.105.185:3000';
 
 let urlBase = URL_API_PADRAO;
 let tokenAtual: string | null = null;
